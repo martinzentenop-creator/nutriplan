@@ -1,0 +1,17 @@
+import * as ImagePicker from 'expo-image-picker';
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+
+export interface Photo { uri: string; base64: string }
+
+/** Abre la cámara o la galería y devuelve la foto reducida (máx. 1024 px, JPEG) lista para enviar. `null` si cancelas. */
+export async function pickPhoto(source: 'camera' | 'library'): Promise<Photo | null> {
+  const perm = source === 'camera' ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
+  if (!perm.granted) throw new Error('permission-denied');
+  const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 1, allowsEditing: false };
+  const res = source === 'camera' ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
+  if (res.canceled || !res.assets?.[0]) return null;
+  const ctx = ImageManipulator.manipulate(res.assets[0].uri, { maxWidth: 1024, maxHeight: 1024 });
+  const img = await (await ctx.renderAsync()).saveAsync({ format: SaveFormat.JPEG, compress: 0.7, base64: true });
+  if (!img.base64) throw new Error('no-base64');
+  return { uri: img.uri, base64: img.base64 };
+}

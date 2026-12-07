@@ -1,56 +1,84 @@
-# Welcome to your Expo app 👋
+# NutriPlan
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+App de nutrición (iOS, Android y web) que calcula calorías y macros según tu objetivo, registra comidas, sugiere menús diarios y semanales con lista de compras, respeta alergias y sincroniza entre dispositivos.
 
-## Get started
+**Stack:** Expo SDK 58 · React Native · Expo Router · TypeScript · Supabase (auth + Postgres + Edge Functions) · Open Food Facts.
 
-1. Install dependencies
-
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Empezar
 
 ```bash
-npm run reset-project
+npm install
+npm run web          # abre la app en el navegador
+npm run test         # pruebas de la lógica (calorías, menús, alergias, sincronización)
+npm run typecheck
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Para probar en un teléfono: `npx expo start` y escanea el QR con **Expo Go**. El escáner de códigos de barras necesita la cámara; en Expo Go funciona, y para builds propios usa `eas build` (ver abajo).
 
-### Other setup steps
+Sin configurar nada, la app funciona **solo en local** (datos en el dispositivo).
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+## Activar cuentas y sincronización (Supabase)
 
-## Learn more
+1. Crea un proyecto en Supabase y aplica `supabase/migrations/0001_init.sql` (tablas `user_state` y `day_logs` con RLS: cada persona solo accede a lo suyo).
+2. Copia `.env.example` a `.env` y completa `EXPO_PUBLIC_SUPABASE_URL` y `EXPO_PUBLIC_SUPABASE_ANON_KEY` (la clave *anon/publishable*, nunca la `service_role`).
+3. Reinicia `npx expo start`. En **Perfil → Cuenta y sincronización** aparecerá el inicio de sesión.
 
-To learn more about developing your project with Expo, look at the following resources:
+Resolución de conflictos: gana el cambio más reciente por día (`u`) y por perfil. "Borrar mis datos" también limpia la nube.
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+> Estado actual: el proyecto Supabase `nutriplan` (región `sa-east-1`) ya tiene las tablas y la función `estimate-meal` publicada, y `.env.local` apunta a él. Falta solo guardar `ANTHROPIC_API_KEY` como secreto (Dashboard → Edge Functions → Secrets). La función exige sesión iniciada: sin cuenta no se puede usar la IA.
 
-## Join the community
+### Registro con IA (opcional)
 
-Join our community of developers creating universal apps.
+`supabase/functions/estimate-meal` estima alimentos y macros desde texto con la API de Claude. La clave vive solo en el servidor:
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+```bash
+supabase secrets set ANTHROPIC_API_KEY=...
+supabase functions deploy estimate-meal
+```
+
+La misma función estima también a partir de una **foto** del plato (pestaña "📷 Foto", con cámara o galería; la foto se reduce a 1024 px antes de enviarla). La pestaña "✨ IA" solo aparece si Supabase está configurado, y "📷 Foto" explica qué falta cuando no lo está. Las fotos no se guardan: se envían a la función, que las pasa a Claude y devuelve solo los alimentos estimados.
+
+### Conectar Strava (opcional)
+
+Cada persona conecta su propia cuenta de Strava desde Perfil → Strava. Solo se leen actividades (permiso `activity:read_all`) y las calorías quemadas se suman a la meta del día (0 %, 50 % o 100 %, a elección). Los tokens viven en la tabla `strava_connections`, sin acceso desde la app (RLS sin políticas): solo los usa la función `strava`.
+
+1. En https://www.strava.com/settings/api crea una aplicación. En **Authorization Callback Domain** pon el dominio de tu proyecto Supabase (por ejemplo `abcdefgh.supabase.co`, sin `https://`).
+2. Guarda las claves como secretos de la función (Dashboard → Edge Functions → Secrets), nunca en el código ni en la app:
+
+```bash
+supabase secrets set STRAVA_CLIENT_ID=... STRAVA_CLIENT_SECRET=...
+supabase functions deploy strava --no-verify-jwt   # el regreso de Strava no lleva sesión; la función valida la sesión por su cuenta
+```
+
+3. Aplica `supabase/migrations/0002_strava.sql`.
+
+Notas: la lista de actividades de Strava no incluye calorías, por eso la función pide el detalle de cada actividad (máx. 40 por consulta; la API de Strava permite 100 consultas cada 15 min y 1000 al día por aplicación). Las actividades sin calorías se muestran con «—» y no suman. Una app de Strava en modo de desarrollo admite un solo atleta (el dueño de la aplicación) hasta que Strava apruebe más cupos.
+
+## Estructura
+
+```
+src/domain/   Lógica pura y probada: cálculo de objetivos, alimentos, menús, alergias, fusión de sincronización
+src/data/     Almacenamiento local, Supabase, Open Food Facts, IA, estado global
+src/ui/       Tema (claro/oscuro) y componentes
+src/app/      Pantallas (Expo Router): onboarding, Hoy, Menú, Progreso, Perfil, agregar alimento, escáner
+supabase/     Migración SQL y Edge Function
+```
+
+## Publicar en las tiendas
+
+```bash
+npx eas-cli@latest login
+npx eas-cli@latest build --profile preview --platform all    # builds internos de prueba
+npx eas-cli@latest build --profile production                 # para las tiendas
+npx eas-cli@latest submit
+```
+
+Antes de publicar: cambia `ios.bundleIdentifier` / `android.package` en `app.json` por los tuyos, reemplaza los íconos de `assets/images` y prepara la política de privacidad (la app maneja datos de salud).
+
+## Pendiente / siguientes pasos
+
+- Base de alimentos verificada (USDA / BEDCA) en lugar de la lista escrita a mano; las etiquetas de alérgenos son aproximadas.
+- Probar en dispositivos reales (iOS y Android): hoy solo está verificada en la versión web y con pruebas unitarias.
+- Importar datos del prototipo web (hoy hay que empezar de cero).
+- Recetas con pasos, notificaciones de recordatorio, integración con Apple Salud / Google Health Connect.
+- Revisión de un nutricionista del motor de recomendaciones antes de un lanzamiento público.

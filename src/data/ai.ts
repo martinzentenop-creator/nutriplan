@@ -1,0 +1,31 @@
+import { supabase } from './supabase';
+
+/** La función de servidor exige sesión iniciada: se distingue ese caso (401) para pedirle a la persona que entre. */
+export const NEEDS_LOGIN = 'needs-login';
+const asAiError = (e: unknown): Error => ((e as { context?: { status?: number } })?.context?.status === 401 ? new Error(NEEDS_LOGIN) : (e as Error));
+
+export interface AiItem { n: string; g: number; k: number; p: number; c: number; f: number }
+
+/** Estima alimentos y macros a partir de un texto, usando la Edge Function `estimate-meal` (la clave de la API vive solo en el servidor). */
+export async function estimateMeal(text: string): Promise<AiItem[]> {
+  if (!supabase) throw new Error('La IA requiere conectar Supabase.');
+  const { data, error } = await supabase.functions.invoke('estimate-meal', { body: { text } });
+  if (error) throw asAiError(error);
+  return sanitize((data as { items?: unknown })?.items);
+}
+
+/** Estima los alimentos de una foto (JPEG en base64), con una nota opcional. Misma función de servidor que el texto. */
+export async function estimatePhoto(base64: string, note?: string): Promise<AiItem[]> {
+  if (!supabase) throw new Error('La IA requiere conectar Supabase.');
+  const { data, error } = await supabase.functions.invoke('estimate-meal', { body: { image: base64, mime: 'image/jpeg', text: note?.trim() || undefined } });
+  if (error) throw asAiError(error);
+  return sanitize((data as { items?: unknown })?.items);
+}
+
+export function sanitize(raw: unknown): AiItem[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.slice(0, 12).map((x) => {
+    const o = (x ?? {}) as Record<string, unknown>;
+    return { n: String(o.n ?? '').trim().slice(0, 60), g: Number(o.g), k: Number(o.k), p: Number(o.p), c: Number(o.c), f: Number(o.f) };
+  }).filter((x) => x.n && [x.g, x.k, x.p, x.c, x.f].every(Number.isFinite) && x.g > 0 && x.g <= 3000 && x.k >= 0 && x.k <= 4000 && x.p >= 0 && x.p <= 300 && x.c >= 0 && x.c <= 600 && x.f >= 0 && x.f <= 300);
+}

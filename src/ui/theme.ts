@@ -1,0 +1,12 @@
+/** Paleta de NutriPlan: negro, naranjo y blanco. La app usa siempre el tema oscuro. */
+const palette = {
+  bg: '#0a0a0a', card: '#171717', ink: '#ffffff', muted: '#a3a3a3', line: '#2b2b2b',
+  green: '#ff7a1a', greenDark: '#ff9a4d', greenLight: '#2b1a0d',
+  p: '#ff7a1a', c: '#ffffff', f: '#ffb27a', warn: '#e5484d', bad: '#ef4444', onGreen: '#0a0a0a',
+  /** Vasos de agua llenos */
+  water: '#ff9a4d',
+};
+/** Tipografía de títulos y cifras (Instrument Serif, licencia OFL). El texto corrido usa la fuente del sistema. */
+export const DISPLAY_FONT = 'InstrumentSerif_400Regular';
+export type Theme = typeof palette;
+export const useTheme = (): Theme => palette;
