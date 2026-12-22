@@ -82,3 +82,23 @@ Antes de publicar: cambia `ios.bundleIdentifier` / `android.package` en `app.jso
 - Importar datos del prototipo web (hoy hay que empezar de cero).
 - Recetas con pasos, notificaciones de recordatorio, integración con Apple Salud / Google Health Connect.
 - Revisión de un nutricionista del motor de recomendaciones antes de un lanzamiento público.
+
+## Generar el instalador para Android (APK)
+
+Requisitos: JDK 17, Android SDK (platform 37.0, build-tools 37.0.0, NDK 27.1.12297006, CMake 3.30.5) y `ANDROID_HOME`.
+
+```bash
+npx expo prebuild -p android        # genera android/ (no se edita ni se sube a git)
+cd android
+./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a \
+  -Pandroid.injected.signing.store.file=/ruta/nutriplan-release.keystore \
+  -Pandroid.injected.signing.store.password="$CLAVE" \
+  -Pandroid.injected.signing.key.alias=nutriplan \
+  -Pandroid.injected.signing.key.password="$CLAVE"
+```
+
+El APK queda en `android/app/build/outputs/apk/release/`. Para que una versión nueva se instale **encima** de la anterior
+sin perder los datos, fírmala siempre con la misma llave y sube `android.versionCode` en `app.json`. La llave no va en git.
+
+Alternativa sin instalar nada: `npx eas-cli@latest build -p android --profile preview` (requiere cuenta de Expo). En ese caso agrega
+antes `"android": { "buildType": "apk" }` al perfil si EAS entrega un `.aab`.
