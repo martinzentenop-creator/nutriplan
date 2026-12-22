@@ -4,15 +4,21 @@ import { supabase } from './supabase';
 export const NEEDS_LOGIN = 'needs-login';
 /** El servidor responde 503 mientras no tenga una clave de Claude válida (secreto ANTHROPIC_API_KEY). */
 export const NOT_CONFIGURED = 'ai-not-configured';
+/** 429: se alcanzó el límite diario de usos. 402: la clave de Claude se quedó sin saldo. */
+export const DAILY_LIMIT = 'ai-limit';
+export const NO_CREDIT = 'ai-no-credit';
 const asAiError = (e: unknown): Error => {
   const status = (e as { context?: { status?: number } })?.context?.status;
-  return status === 401 ? new Error(NEEDS_LOGIN) : status === 503 ? new Error(NOT_CONFIGURED) : (e as Error);
+  const code = status === 401 ? NEEDS_LOGIN : status === 503 ? NOT_CONFIGURED : status === 429 ? DAILY_LIMIT : status === 402 ? NO_CREDIT : null;
+  return code ? new Error(code) : (e as Error);
 };
 /** Mensaje para la persona según el fallo; `fallback` cubre los errores de red u otros. */
 export const aiErrorText = (e: unknown, fallback: string): string => {
   const m = e instanceof Error ? e.message : '';
   if (m === NEEDS_LOGIN) return 'Inicia sesión en Perfil → Cuenta para usar la IA.';
   if (m === NOT_CONFIGURED) return 'La IA aún no está activada en el servidor. Mientras tanto, usa Buscar o Crear.';
+  if (m === DAILY_LIMIT) return 'Llegaste al límite de usos de la IA por hoy. Mañana se renueva; mientras tanto, usa Buscar o Crear.';
+  if (m === NO_CREDIT) return 'La cuenta de Claude se quedó sin saldo. Cárgale crédito en la consola de Claude.';
   return fallback;
 };
 
