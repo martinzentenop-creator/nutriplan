@@ -5,7 +5,8 @@ import { ACTIVITY, GLASS_ML, GOALS, PACE_LABEL, calcTargets, validateBasics, wee
 import { AVOID_LABELS } from '@/domain/foods.data';
 import type { ActivityLevel, Avoid, Diet, Goal, Pace, Profile, Sex } from '@/domain/types';
 import { useStore } from '@/data/store';
-import { Body, Btn, Card, Chip, ErrorText, Field, H1, KV, Label, Muted, Option, Row, Screen, Seg, useStyles } from '@/ui/kit';
+import { Body, Btn, Card, Chip, ErrorText, Field, H1, H2, KV, Label, Muted, Option, Row, Screen, Seg, useStyles } from '@/ui/kit';
+import { installHint } from '@/ui/web';
 
 interface Draft { name: string; goal: Goal; sex: Sex; age: string; height: string; weight: string; activity: ActivityLevel; pace: Pace; target: string; diet: Diet; avoid: Avoid[] }
 
@@ -26,6 +27,7 @@ export default function Onboarding() {
   const [d, setD] = useState<Draft>(editing ? fromProfile(state.profile!) : blank);
   const [step, setStep] = useState(0);
   const [err, setErr] = useState<string | null>(null);
+  const [hint] = useState(installHint);
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => { setD((x) => ({ ...x, [k]: v })); setErr(null); };
 
   const next = () => {
@@ -52,6 +54,12 @@ export default function Onboarding() {
     body = (<>
       <H1>{editing ? 'Editar mi perfil' : 'Come bien, según tu objetivo 🥗'}</H1>
       <Muted>Calculamos tus calorías y macros con tus datos y te ayudamos a cumplirlos cada día.</Muted>
+      {hint === 'ios' && !editing ? (
+        <Card>
+          <H2>📲 Instálala en tu iPhone</H2>
+          <Muted style={{ marginTop: 6 }}>Antes de empezar: en Safari toca Compartir (el cuadrado con la flecha hacia arriba), luego «Agregar a inicio», y abre NutriPlan desde el ícono nuevo. Los datos que registres aquí en Safari no pasan solos a la app instalada.</Muted>
+        </Card>
+      ) : null}
       <Label>¿Cómo te llamas? (opcional)</Label>
       <Field value={d.name} onChangeText={(v) => set('name', v)} placeholder="Tu nombre" maxLength={30} />
       <Label>¿Cuál es tu objetivo?</Label>

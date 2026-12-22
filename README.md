@@ -102,3 +102,13 @@ sin perder los datos, fírmala siempre con la misma llave y sube `android.versio
 
 Alternativa sin instalar nada: `npx eas-cli@latest build -p android --profile preview` (requiere cuenta de Expo). En ese caso agrega
 antes `"android": { "buildType": "apk" }` al perfil si EAS entrega un `.aab`.
+
+## iPhone (web instalable)
+
+Apple no permite instalar archivos sueltos como el APK: hace falta una cuenta de Apple Developer (de pago) para TestFlight o la App Store.
+Sin ella, la app se publica como web instalable (PWA): ícono propio, pantalla completa y uso sin conexión.
+
+- `npm run build:pwa` genera `dist/`. Usa `WEB_BASE_URL=/subcarpeta` si no se publica en la raíz del dominio.
+- `.github/workflows/web.yml` la publica en GitHub Pages con cada cambio en la rama principal. Una sola vez: Settings → Pages → Source: "GitHub Actions".
+  En el plan gratis de GitHub, Pages requiere que el repositorio sea público.
+- En el iPhone: abrir el enlace en Safari → Compartir → "Agregar a inicio".

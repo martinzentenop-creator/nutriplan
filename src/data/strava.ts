@@ -4,10 +4,8 @@ import * as WebBrowser from 'expo-web-browser';
 import { useSyncExternalStore } from 'react';
 import { shift, today } from '@/domain/dates';
 import { EMPTY_STRAVA, groupByDay, needsFetch, type StravaAct, type StravaPct, type StravaState } from '@/domain/strava';
+import { goTo, webReturnUrl } from '@/ui/web';
 import { cloudEnabled, supabase } from './supabase';
-
-// En web, la ventana de autorización vuelve a esta app: hay que cerrarla.
-WebBrowser.maybeCompleteAuthSession();
 
 const KEY = 'nutriplan-strava-v1';
 let state: StravaState = EMPTY_STRAVA;
@@ -71,13 +69,22 @@ export const stravaActions = {
     if (!cloudEnabled) return setUi({ err: STRAVA_MESSAGES['not-configured'] });
     setUi({ busy: true, err: null });
     try {
-      const ret = Linking.createURL('strava');
+      // En web se va a Strava en la misma pestaña: Safari bloquea las ventanas emergentes. Se vuelve por /strava.
+      const web = webReturnUrl();
+      const ret = web ?? Linking.createURL('strava');
       const { url } = await call<{ url: string }>({ action: 'connect', ret });
+      if (web) return goTo(url);
       const res = await WebBrowser.openAuthSessionAsync(url, ret);
       if (res.type !== 'success') return setUi({ busy: false });
-      const status = String(Linking.parse(res.url).queryParams?.strava ?? 'error');
-      if (status !== 'ok') return setUi({ busy: false, err: STRAVA_MESSAGES[status] ?? STRAVA_MESSAGES.error });
-      state = { ...state, on: true };
+      await stravaActions.finish(String(Linking.parse(res.url).queryParams?.strava ?? 'error'));
+    } catch (e) { fail(e); }
+  },
+  /** Termina la conexión con el resultado que devolvió Strava y descarga los últimos 14 días. */
+  async finish(status: string) {
+    if (status !== 'ok') return setUi({ busy: false, err: STRAVA_MESSAGES[status] ?? STRAVA_MESSAGES.error });
+    setUi({ busy: true, err: null });
+    try {
+      set({ on: true });
       await pull(shift(today(), -13), today());
       setUi({ busy: false });
     } catch (e) { fail(e); }

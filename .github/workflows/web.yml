@@ -1,0 +1,37 @@
+# Publica la versión web instalable (iPhone y cualquier navegador) en GitHub Pages con cada cambio en la rama principal.
+# Requisito, una sola vez: Settings → Pages → Source: "GitHub Actions".
+name: Publicar web
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    env:
+      WEB_BASE_URL: /${{ github.event.repository.name }}
+      # Valores públicos: van dentro de la app y los datos están protegidos por las reglas (RLS) de Supabase.
+      EXPO_PUBLIC_SUPABASE_URL: https://oubtfgcgmhjsankuyubx.supabase.co
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_lw6DNC6-1u-0AGP368LBMg_nkwAGGI6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build:pwa
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: dist }
+      - id: pages
+        uses: actions/deploy-pages@v4

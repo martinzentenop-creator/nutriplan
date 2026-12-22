@@ -1,10 +1,11 @@
 import { Redirect } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
+import { useEffect, useState } from 'react';
+import { stravaActions } from '@/data/strava';
+import { takeStravaResult } from '@/ui/web';
 
-// En web, Strava devuelve a esta ruta dentro de la ventana emergente: avisa a la ventana principal y se cierra.
-WebBrowser.maybeCompleteAuthSession();
-
-/** Destino al que Strava devuelve a la app tras autorizar; solo vuelve al inicio. */
+/** Destino al que Strava devuelve a la app tras autorizar. En web, además, aquí se completa la conexión. */
 export default function StravaReturn() {
-  return <Redirect href="/" />;
+  const [result] = useState(takeStravaResult);
+  useEffect(() => { if (result) stravaActions.finish(result); }, [result]);
+  return <Redirect href={result ? '/profile' : '/'} />;
 }

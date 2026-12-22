@@ -1,11 +1,12 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { lookupBarcode } from '@/data/openfoodfacts';
 import { useStore } from '@/data/store';
 import { Body, Btn, Muted, useStyles } from '@/ui/kit';
+import { prepareBarcodeReader } from '@/ui/web';
 
 /** Escanea el código de barras de un producto y lo busca en Open Food Facts. */
 export default function Scan() {
@@ -16,6 +17,7 @@ export default function Scan() {
   const [perm, requestPerm] = useCameraPermissions();
   const [msg, setMsg] = useState<string | null>(null);
   const busy = useRef(false);
+  useEffect(prepareBarcodeReader, []);
 
   const back = () => router.replace({ pathname: '/add-food', params: { meal, date } });
 

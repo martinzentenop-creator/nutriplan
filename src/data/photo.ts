@@ -1,12 +1,16 @@
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import { Platform } from 'react-native';
 
 export interface Photo { uri: string; base64: string }
 
 /** Abre la cámara o la galería y devuelve la foto reducida (máx. 1024 px, JPEG) lista para enviar. `null` si cancelas. */
 export async function pickPhoto(source: 'camera' | 'library'): Promise<Photo | null> {
-  const perm = source === 'camera' ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
-  if (!perm.granted) throw new Error('permission-denied');
+  // En web el navegador pide el permiso por su cuenta; esperar aquí haría que Safari bloquee la cámara.
+  if (Platform.OS !== 'web') {
+    const perm = source === 'camera' ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) throw new Error('permission-denied');
+  }
   const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 1, allowsEditing: false };
   const res = source === 'camera' ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
   if (res.canceled || !res.assets?.[0]) return null;
