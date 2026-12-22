@@ -18,11 +18,6 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.pages.outputs.page_url }}
-    env:
-      WEB_BASE_URL: /${{ github.event.repository.name }}
-      # Valores públicos: van dentro de la app y los datos están protegidos por las reglas (RLS) de Supabase.
-      EXPO_PUBLIC_SUPABASE_URL: https://oubtfgcgmhjsankuyubx.supabase.co
-      EXPO_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_lw6DNC6-1u-0AGP368LBMg_nkwAGGI6
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -30,7 +25,13 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      # Solo al compilar: las pruebas deben correr sin conexión a Supabase.
       - run: npm run build:pwa
+        env:
+          WEB_BASE_URL: /${{ github.event.repository.name }}
+          # Valores públicos: van dentro de la app y los datos están protegidos por las reglas (RLS) de Supabase.
+          EXPO_PUBLIC_SUPABASE_URL: https://oubtfgcgmhjsankuyubx.supabase.co
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_lw6DNC6-1u-0AGP368LBMg_nkwAGGI6
       - uses: actions/upload-pages-artifact@v3
         with: { path: dist }
       - id: pages
