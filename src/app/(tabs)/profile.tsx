@@ -12,6 +12,19 @@ import { Btn, Card, ErrorText, Field, H1, H2, KV, Label, Muted, Row, Screen, Seg
 
 const SYNC_TEXT = { off: '📱 Tus datos se guardan solo en este dispositivo.', 'signed-out': '☁️ Inicia sesión para sincronizar entre dispositivos.', syncing: '☁️ Sincronizando…', ok: '☁️ Sincronizado con tu cuenta.', error: '⚠️ No pudimos sincronizar; tus datos siguen guardados en este dispositivo.' } as const;
 
+const AUTH_ERRORS: Record<string, string> = {
+  invalid_credentials: 'Correo o contraseña incorrectos.',
+  email_not_confirmed: 'Falta confirmar tu cuenta: abre el enlace que te enviamos por correo.',
+  user_already_exists: 'Ya existe una cuenta con ese correo. Toca «Iniciar sesión».',
+  weak_password: 'Contraseña muy débil: usa al menos 6 caracteres.',
+  email_address_invalid: 'Ese correo no es válido.',
+  validation_failed: 'Revisa el correo y la contraseña.',
+  over_email_send_rate_limit: 'Se enviaron demasiados correos. Espera una hora e inténtalo de nuevo.',
+  over_request_rate_limit: 'Demasiados intentos. Espera unos minutos.',
+};
+const authMessage = (e: { code?: string; name?: string }) =>
+  (e.code && AUTH_ERRORS[e.code]) || (e.name === 'AuthRetryableFetchError' ? 'Sin conexión. Revisa tu internet e inténtalo de nuevo.' : 'No pudimos completar la operación. Inténtalo de nuevo.');
+
 export default function Profile() {
   const router = useRouter();
   const { state, sync, resetAll, syncNow } = useStore();
@@ -22,9 +35,10 @@ export default function Profile() {
   const auth = async (mode: 'in' | 'up') => {
     if (!supabase) return;
     setErr(null); setInfo(null);
-    const { data, error } = mode === 'in' ? await supabase.auth.signInWithPassword({ email, password: pass }) : await supabase.auth.signUp({ email, password: pass });
-    if (error) return setErr(error.message);
-    if (mode === 'up' && !data.session) setInfo('Te enviamos un correo para confirmar tu cuenta.');
+    if (!email.trim() || !pass) return setErr('Escribe tu correo y una contraseña.');
+    const { data, error } = mode === 'in' ? await supabase.auth.signInWithPassword({ email: email.trim(), password: pass }) : await supabase.auth.signUp({ email: email.trim(), password: pass });
+    if (error) return setErr(authMessage(error));
+    if (mode === 'up' && !data.session) setInfo('Te enviamos un correo: abre el enlace para confirmar tu cuenta (si la página que se abre sale en blanco o con error, no importa) y luego vuelve aquí y toca «Iniciar sesión».');
     else syncNow();
   };
 

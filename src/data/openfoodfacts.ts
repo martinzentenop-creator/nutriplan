@@ -74,21 +74,43 @@ export function parseProduct(p: OffProduct): Food | null {
 export interface OffQuery { text?: string; category?: string | null; brand?: string | null; page?: number; country?: string }
 export interface OffPage { foods: Food[]; page: number; hasMore: boolean }
 
-/** URL de búsqueda: productos del país elegido, los más escaneados primero, con texto, categoría y marca opcionales. */
+/**
+ * URL de búsqueda: productos del país elegido, los más escaneados primero, con texto, categoría y marca opcionales.
+ * La API v2 es la recomendada, pero ignora el texto libre; para eso solo sirve el buscador antiguo (cgi).
+ */
 export function buildSearchUrl(q: OffQuery): string {
-  const p = new URLSearchParams({ action: 'process', json: '1', page_size: String(PAGE_SIZE), page: String(q.page ?? 1), sort_by: 'unique_scans_n', fields: FIELDS });
-  if (q.text?.trim()) { p.set('search_terms', q.text.trim()); p.set('search_simple', '1'); }
-  let i = 0;
-  const tag = (type: string, value: string) => { p.set(`tagtype_${i}`, type); p.set(`tag_contains_${i}`, 'contains'); p.set(`tag_${i}`, value); i++; };
-  tag('countries', q.country ?? COUNTRY);
-  if (q.category) tag('categories', q.category);
-  const b = q.brand ? brandTag(q.brand) : '';
-  if (b) tag('brands', b);
+  const text = q.text?.trim();
+  const country = q.country ?? COUNTRY;
+  const brand = q.brand ? brandTag(q.brand) : '';
+  const p = new URLSearchParams({ page_size: String(PAGE_SIZE), page: String(q.page ?? 1), sort_by: 'unique_scans_n', fields: FIELDS });
+  if (!text) {
+    p.set('countries_tags', `en:${brandTag(country)}`);
+    if (q.category) p.set('categories_tags', `en:${brandTag(q.category)}`);
+    if (brand) p.set('brands_tags', brand);
+    return `${BASE}/api/v2/search?${p.toString()}`;
+  }
+  p.set('action', 'process'); p.set('json', '1'); p.set('search_terms', text); p.set('search_simple', '1');
+  const tags: [string, string][] = [['countries', country]];
+  if (q.category) tags.push(['categories', q.category]);
+  if (brand) tags.push(['brands', brand]);
+  tags.forEach(([type, value], i) => { p.set(`tagtype_${i}`, type); p.set(`tag_contains_${i}`, 'contains'); p.set(`tag_${i}`, value); });
   return `${BASE}/cgi/search.pl?${p.toString()}`;
 }
 
+/** Open Food Facts responde 503/429 a ratos cuando está cargado: esperas (ms) antes de cada reintento. */
+const RETRY_MS = [700, 1800];
+
+async function fetchOff(url: string, signal?: AbortSignal): Promise<Response> {
+  for (let i = 0; ; i++) {
+    const res = await fetch(url, { headers: HEADERS, signal });
+    if ((res.status !== 503 && res.status !== 429) || i >= RETRY_MS.length) return res;
+    await new Promise((ok) => setTimeout(ok, RETRY_MS[i]));
+    if (signal?.aborted) throw new Error('Búsqueda cancelada');
+  }
+}
+
 async function fetchRaw(url: string, signal?: AbortSignal): Promise<OffProduct[]> {
-  const res = await fetch(url, { headers: HEADERS, signal });
+  const res = await fetchOff(url, signal);
   if (!res.ok) throw new Error(`Open Food Facts: ${res.status}`);
   const json = (await res.json()) as { products?: OffProduct[] };
   return json.products ?? [];
@@ -111,7 +133,7 @@ export async function browseOff(q: OffQuery, signal?: AbortSignal): Promise<OffP
 }
 
 export async function lookupBarcode(code: string, signal?: AbortSignal): Promise<Food | null> {
-  const res = await fetch(`${BASE}/api/v2/product/${encodeURIComponent(code)}.json?fields=${FIELDS}`, { headers: HEADERS, signal });
+  const res = await fetchOff(`${BASE}/api/v2/product/${encodeURIComponent(code)}.json?fields=${FIELDS}`, signal);
   if (!res.ok) throw new Error(`Open Food Facts: ${res.status}`);
   const json = (await res.json()) as { status?: number; product?: OffProduct };
   if (json.status !== 1 || !json.product) return null;

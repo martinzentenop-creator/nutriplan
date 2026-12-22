@@ -16,6 +16,8 @@ const isSignedIn = (req: Request) => {
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (!isSignedIn(req)) return json({ error: 'Inicia sesión para usar la IA' }, 401);
+  const key = Deno.env.get('ANTHROPIC_API_KEY');
+  if (!key) return json({ error: 'ai-not-configured' }, 503);
   try {
     const { text, image, mime } = await req.json();
     const note = typeof text === 'string' ? text.trim() : '';
@@ -34,12 +36,13 @@ Valores para la cantidad total consumida (no por 100 g). Si no hay cantidad, usa
 
     const r = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-api-key': Deno.env.get('ANTHROPIC_API_KEY')!, 'anthropic-version': '2023-06-01' },
+      headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
       body: JSON.stringify({ model: 'claude-haiku-5-5', max_tokens: 1200, messages: [{ role: 'user', content }] }),
     });
+    if (r.status === 401) return json({ error: 'ai-not-configured' }, 503); // clave inválida o revocada
     if (!r.ok) throw new Error(`Anthropic ${r.status}`);
     const out = await r.json();
-    const raw: string = out.content?.[0]?.text ?? '[]';
+    const raw: string = out.content?.find((b: { type: string }) => b.type === 'text')?.text ?? '[]';
     const items = JSON.parse(raw.slice(raw.indexOf('['), raw.lastIndexOf(']') + 1));
     return json({ items });
   } catch (e) {

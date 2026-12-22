@@ -8,7 +8,7 @@ import { MEAL_LABEL, type Entry, type Food, type MealKey } from '@/domain/types'
 import { cloudEnabled } from '@/data/supabase';
 import { brandTag, browseOff, MARKET_CATEGORIES, POPULAR_BRANDS, type OffPage } from '@/data/openfoodfacts';
 import { MARKET_BRANDS, searchMarket } from '@/data/market';
-import { estimateMeal, estimatePhoto, NEEDS_LOGIN, type AiItem } from '@/data/ai';
+import { aiErrorText, estimateMeal, estimatePhoto, type AiItem } from '@/data/ai';
 import { pickPhoto, type Photo } from '@/data/photo';
 import { useStore } from '@/data/store';
 import { Body, Btn, Chip, ErrorText, Field, H2, Label, Muted, Row, Seg, useStyles } from '@/ui/kit';
@@ -289,7 +289,7 @@ function PhotoTab({ onAdd }: { onAdd: (e: Entry[]) => void }) {
       const r = await estimatePhoto(photo.base64, note);
       if (!r.length) setErr('No pude identificar alimentos en la foto. Prueba con otra más cercana y con buena luz.');
       else setItems(r.map((x) => ({ ...x, sel: true })));
-    } catch (e) { setErr(e instanceof Error && e.message === NEEDS_LOGIN ? 'Inicia sesión en Perfil → Cuenta para usar la IA.' : 'No se pudo analizar la foto. Revisa tu conexión e intenta de nuevo.'); }
+    } catch (e) { setErr(aiErrorText(e, 'No se pudo analizar la foto. Revisa tu conexión e intenta de nuevo.')); }
     setBusy(false);
   };
 
@@ -325,7 +325,7 @@ function AiTab({ onAdd }: { onAdd: (e: Entry[]) => void }) {
     if (!text.trim()) return setErr('Describe lo que comiste.');
     setBusy(true); setErr(null); setItems(null);
     try { const r = await estimateMeal(text.trim()); if (!r.length) setErr('No pude identificar alimentos. Intenta con más detalle.'); else setItems(r.map((x) => ({ ...x, sel: true }))); }
-    catch (e) { setErr(e instanceof Error && e.message === NEEDS_LOGIN ? 'Inicia sesión en Perfil → Cuenta para usar la IA.' : 'No se pudo analizar. Intenta de nuevo.'); }
+    catch (e) { setErr(aiErrorText(e, 'No se pudo analizar. Intenta de nuevo.')); }
     setBusy(false);
   };
   return (

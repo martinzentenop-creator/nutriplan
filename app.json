@@ -9,14 +9,11 @@
     "userInterfaceStyle": "dark",
     "ios": {
       "bundleIdentifier": "app.nutriplan.mobile",
-      "supportsTablet": true,
-      "infoPlist": {
-        "NSCameraUsageDescription": "Usamos la cámara solo para leer códigos de barras de alimentos."
-      }
+      "supportsTablet": true
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#0a0a0a",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -25,6 +22,9 @@
       "package": "app.nutriplan.mobile",
       "permissions": [
         "CAMERA"
+      ],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO"
       ]
     },
     "web": {
@@ -44,14 +44,17 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Usamos la cámara para leer códigos de barras y para fotografiar tus comidas."
+          "cameraPermission": "Usamos la cámara para leer códigos de barras y para fotografiar tus comidas.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
         }
       ],
       [
         "expo-image-picker",
         {
           "cameraPermission": "Usamos la cámara para fotografiar tus comidas y estimar sus calorías.",
-          "photosPermission": "Accedemos a tus fotos solo para estimar las calorías de la comida que elijas."
+          "photosPermission": "Accedemos a tus fotos solo para estimar las calorías de la comida que elijas.",
+          "microphonePermission": false
         }
       ]
     ],

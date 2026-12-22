@@ -36,13 +36,16 @@ describe('Supermercado (Open Food Facts por país)', () => {
     expect(brandTag(' Cuisine & Co ')).toBe('cuisine-co');
     expect(brandTag('Coca-Cola')).toBe('coca-cola');
     expect(brandTag('  ')).toBe('');
-    const q = new URL(buildSearchUrl({ category: 'dairies', brand: 'Nestlé' })).searchParams;
-    expect(q.get('tagtype_2')).toBe('brands'); expect(q.get('tag_2')).toBe('nestle');
-    expect(new URL(buildSearchUrl({ brand: '  ' })).searchParams.has('tag_1')).toBe(false);
+    const u = new URL(buildSearchUrl({ category: 'breakfast cereals', brand: 'Nestlé' }));
+    expect(u.pathname).toBe('/api/v2/search');
+    expect(u.searchParams.get('brands_tags')).toBe('nestle'); expect(u.searchParams.get('categories_tags')).toBe('en:breakfast-cereals');
+    expect(new URL(buildSearchUrl({ brand: '  ' })).searchParams.has('brands_tags')).toBe(false);
+    const t = new URL(buildSearchUrl({ text: 'leche', brand: 'Nestlé' })).searchParams;
+    expect(t.get('tagtype_1')).toBe('brands'); expect(t.get('tag_1')).toBe('nestle');
   });
   it('sin texto ni categoría solo filtra por país', () => {
     const q = new URL(buildSearchUrl({})).searchParams;
-    expect(q.get('tag_0')).toBe('chile'); expect(q.has('tag_1')).toBe(false); expect(q.has('search_terms')).toBe(false);
+    expect(q.get('countries_tags')).toBe('en:chile'); expect(q.has('categories_tags')).toBe(false); expect(q.has('search_terms')).toBe(false);
   });
   it('traduce alérgenos, porción e imagen', () => {
     const f = parseProduct({ code: '9', product_name: 'Leche', brands: 'Soprole', nutriments: nu, allergens_tags: ['en:milk', 'en:gluten', 'en:sulphur-dioxide-and-sulphites'], serving_quantity: '200', image_front_small_url: 'https://images.openfoodfacts.org/x.jpg' })!;
@@ -66,7 +69,7 @@ describe('Supermercado (Open Food Facts por país)', () => {
   it('si lo escrito es una marca, sus productos van primero', async () => {
     const fetchMock = vi.fn(async (url: string) => {
       const q = new URL(url).searchParams;
-      const products = q.get('tagtype_1') === 'brands'
+      const products = q.has('brands_tags')
         ? [{ code: '1', product_name: 'Leche', brands: 'Soprole', nutriments: nu }]
         : [{ code: '2', product_name: 'Otra cosa', brands: 'Otra', nutriments: nu }];
       return { ok: true, json: async () => ({ products }) };
@@ -77,12 +80,26 @@ describe('Supermercado (Open Food Facts por país)', () => {
     expect(r.foods.map((f) => f.id)).toEqual(['off:1', 'off:2']);
   });
   it('browseOff sigue si falla una de las dos consultas', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => (new URL(url).searchParams.get('tagtype_1') === 'brands' ? { ok: false, status: 500 } : { ok: true, json: async () => ({ products: [{ code: '2', product_name: 'X', nutriments: nu }] }) })));
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (new URL(url).searchParams.has('brands_tags') ? { ok: false, status: 500 } : { ok: true, json: async () => ({ products: [{ code: '2', product_name: 'X', nutriments: nu }] }) })));
     expect((await browseOff({ text: 'soprole' })).foods).toHaveLength(1);
   });
   it('browseOff falla con error HTTP', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 503 })));
-    await expect(browseOff({})).rejects.toThrow('503');
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 500 })));
+    await expect(browseOff({})).rejects.toThrow('500');
+  });
+  it('reintenta cuando Open Food Facts está saturado (503) y se rinde al tercer intento', async () => {
+    vi.useFakeTimers();
+    try {
+      const ok = { ok: true, status: 200, json: async () => ({ products: [{ code: '2', product_name: 'X', nutriments: nu }] }) };
+      const once = vi.fn().mockResolvedValueOnce({ ok: false, status: 503 }).mockResolvedValue(ok);
+      vi.stubGlobal('fetch', once);
+      const p = browseOff({}); await vi.runAllTimersAsync();
+      expect((await p).foods).toHaveLength(1); expect(once).toHaveBeenCalledTimes(2);
+      const never = vi.fn(async () => ({ ok: false, status: 503 }));
+      vi.stubGlobal('fetch', never);
+      const q = expect(browseOff({})).rejects.toThrow('503'); await vi.runAllTimersAsync(); await q;
+      expect(never).toHaveBeenCalledTimes(3);
+    } finally { vi.useRealTimers(); }
   });
 });
 

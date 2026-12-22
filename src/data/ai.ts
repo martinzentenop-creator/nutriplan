@@ -2,7 +2,19 @@ import { supabase } from './supabase';
 
 /** La función de servidor exige sesión iniciada: se distingue ese caso (401) para pedirle a la persona que entre. */
 export const NEEDS_LOGIN = 'needs-login';
-const asAiError = (e: unknown): Error => ((e as { context?: { status?: number } })?.context?.status === 401 ? new Error(NEEDS_LOGIN) : (e as Error));
+/** El servidor responde 503 mientras no tenga una clave de Claude válida (secreto ANTHROPIC_API_KEY). */
+export const NOT_CONFIGURED = 'ai-not-configured';
+const asAiError = (e: unknown): Error => {
+  const status = (e as { context?: { status?: number } })?.context?.status;
+  return status === 401 ? new Error(NEEDS_LOGIN) : status === 503 ? new Error(NOT_CONFIGURED) : (e as Error);
+};
+/** Mensaje para la persona según el fallo; `fallback` cubre los errores de red u otros. */
+export const aiErrorText = (e: unknown, fallback: string): string => {
+  const m = e instanceof Error ? e.message : '';
+  if (m === NEEDS_LOGIN) return 'Inicia sesión en Perfil → Cuenta para usar la IA.';
+  if (m === NOT_CONFIGURED) return 'La IA aún no está activada en el servidor. Mientras tanto, usa Buscar o Crear.';
+  return fallback;
+};
 
 export interface AiItem { n: string; g: number; k: number; p: number; c: number; f: number }
 
