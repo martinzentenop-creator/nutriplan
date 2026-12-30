@@ -1,100 +1,97 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { GLASS_ML } from '@/domain/calc';
 import { dayLabel, shift, today } from '@/domain/dates';
 import { MEALS, MEAL_LABEL, type MealKey } from '@/domain/types';
-import { dayTotals } from '@/domain/nutrition';
+import { FOODS } from '@/domain/foods.data';
+import { amountLabel, dayTotals } from '@/domain/nutrition';
 import { useStore } from '@/data/store';
 import { stravaActions, useStrava } from '@/data/strava';
-import { actsOf, burnedOn, creditOn, sportLabel } from '@/domain/strava';
-import { Body, Card, H1, H2, Muted, MacroBar, Ring, Row, Screen, useStyles } from '@/ui/kit';
+import { actsOf, creditOn, sportLabel } from '@/domain/strava';
+import { Icon } from '@/ui/icons';
+import { Body, Card, H1, H2, IconBtn, Muted, MacroBar, Ring, Row, Screen, useStyles } from '@/ui/kit';
 
 const litres = (glasses: number) => ((glasses * GLASS_ML) / 1000).toLocaleString('es', { maximumFractionDigits: 1 });
+const MAX_GLASSES = 30;
 
 export default function Today() {
   const router = useRouter();
-  const { state, day, addWater, removeEntry } = useStore();
+  const { state, day, addWater } = useStore();
   const { s, t } = useStyles();
   const [date, setDate] = useState(today());
   const { state: strava, busy: stravaBusy } = useStrava();
   useEffect(() => { if (strava.on) stravaActions.ensure(date); }, [date, strava.on, strava.at]);
-  const credit = creditOn(strava, date), burned = burnedOn(strava, date), acts = actsOf(strava, date);
-  const T0 = state.targets!, T = credit ? { ...T0, kcal: T0.kcal + credit } : T0;
-  const d = day(date), tot = dayTotals(d), isToday = date === today();
+  const credit = creditOn(strava, date), acts = actsOf(strava, date);
+  const T = state.targets!, d = day(date), tot = dayTotals(d), isToday = date === today();
   const go = (meal: MealKey, id?: string) => router.push({ pathname: '/add-food', params: { meal, date, ...(id ? { edit: id } : {}) } });
+  const unitOf = (fid: string) => (FOODS[fid] ?? state.custom.find((f) => f.id === fid))?.u;
+  // Al completar la meta aparece un vaso más, por si sigues tomando.
+  const glasses = Math.min(MAX_GLASSES, Math.max(T.water, d.water + 1));
 
   return (
     <Screen>
       <Row between>
-        <H1>{isToday ? `Hola${state.profile!.name ? `, ${state.profile!.name}` : ''} 👋` : dayLabel(date)}</H1>
-        <Row>
-          <Pressable accessibilityLabel="Día anterior" onPress={() => setDate(shift(date, -1))} style={{ padding: 10 }}><Text style={{ color: t.ink, fontSize: 20 }}>‹</Text></Pressable>
-          <Text style={[s.text, { fontWeight: '600', minWidth: 56, textAlign: 'center' }]}>{dayLabel(date)}</Text>
-          <Pressable accessibilityLabel="Día siguiente" disabled={isToday} onPress={() => setDate(shift(date, 1))} style={{ padding: 10, opacity: isToday ? 0.3 : 1 }}><Text style={{ color: t.ink, fontSize: 20 }}>›</Text></Pressable>
-        </Row>
+        <H1>{dayLabel(date)}</H1>
+        <View style={{ flexDirection: 'row', marginRight: -10 }}>
+          <IconBtn name="back" label="Día anterior" onPress={() => setDate(shift(date, -1))} />
+          <IconBtn name="next" label="Día siguiente" disabled={isToday} onPress={() => setDate(shift(date, 1))} />
+        </View>
       </Row>
 
       <Card>
         <Row>
-          <Ring value={tot.k} target={T.kcal} />
+          <Ring value={tot.k} target={T.kcal + credit} />
           <View style={{ flex: 1, marginLeft: 16, gap: 10 }}>
             <MacroBar label="Proteína" value={tot.p} target={T.prot} color={t.p} />
-            <MacroBar label="Carbohidratos" value={tot.c} target={T.carb} color={t.c} />
+            <MacroBar label="Carbos" value={tot.c} target={T.carb} color={t.c} />
             <MacroBar label="Grasas" value={tot.f} target={T.fat} color={t.f} />
           </View>
         </Row>
       </Card>
-      <View style={{ marginTop: 8, paddingHorizontal: 4 }}><Row between><Muted>Consumido: {Math.round(tot.k)} kcal</Muted><Muted style={{ flexShrink: 1, textAlign: 'right', marginLeft: 12 }}>Objetivo: {T.kcal} kcal{credit ? ` (+${credit} ejercicio)` : ''}</Muted></Row></View>
 
-      {strava.on ? (
+      {strava.on && (acts.length || stravaBusy) ? (
         <Card>
-          <Row between><H2>🏃 Ejercicio</H2><Muted>{burned ? `${Math.round(burned)} kcal` : ''}</Muted></Row>
-          {acts.length === 0 ? <Muted style={{ marginTop: 8 }}>{stravaBusy ? 'Leyendo Strava…' : 'Sin actividades en Strava este día.'}</Muted> : null}
+          <Row between><H2>Ejercicio</H2><Muted>{credit ? `+${credit} kcal a tu meta` : stravaBusy ? 'Actualizando…' : ''}</Muted></Row>
           {acts.map((a) => (
             <View key={a.id} style={[s.kv, { alignItems: 'center' }]}>
-              <View style={{ flex: 1 }}>
-                <Body>{a.n}</Body>
-                <Muted>{sportLabel(a.sp)} · {a.min} min{a.km >= 0.1 ? ` · ${a.km.toLocaleString('es')} km` : ''}</Muted>
-              </View>
+              <View style={{ flex: 1 }}><Body>{a.n}</Body><Muted>{sportLabel(a.sp)} · {a.min} min{a.km >= 0.1 ? ` · ${a.km.toLocaleString('es')} km` : ''}</Muted></View>
               <Body bold>{a.k ?? '—'}</Body>
             </View>
           ))}
-          {credit ? <Muted style={{ marginTop: 8 }}>Sumamos {credit} kcal a tu meta de hoy ({strava.pct}% de lo quemado).</Muted> : null}
         </Card>
       ) : null}
 
       <Card>
-        <Row between>
-          <H2>💧 Agua</H2>
-          <Row>
-            <Pressable accessibilityLabel="Menos agua" onPress={() => addWater(date, -1)} style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: t.greenLight, alignItems: 'center', justifyContent: 'center', marginRight: 6 }}><Text style={{ color: t.greenDark, fontSize: 20, fontWeight: '700' }}>−</Text></Pressable>
-            <Pressable accessibilityLabel="Más agua" onPress={() => addWater(date, 1)} style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: t.greenLight, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: t.greenDark, fontSize: 20, fontWeight: '700' }}>+</Text></Pressable>
-          </Row>
-        </Row>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
-          {Array.from({ length: Math.max(T.water, d.water) }, (_, i) => <View key={i} style={{ width: 26, height: 32, borderRadius: 6, borderWidth: 2, borderColor: i < d.water ? t.water : t.line, backgroundColor: i < d.water ? t.water : 'transparent' }} />)}
+        <Row between><H2>Agua</H2><Muted>{litres(d.water)} de {litres(T.water)} L</Muted></Row>
+        {/* Tocar un vaso llena hasta ahí; tocar el último lleno lo vacía. */}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 8, marginHorizontal: -3 }}>
+          {Array.from({ length: glasses }, (_, i) => {
+            const full = i < d.water, to = i + 1 === d.water ? i : i + 1;
+            return (
+              <Pressable key={i} accessibilityRole="button" accessibilityState={{ selected: full }} accessibilityLabel={`Vaso ${i + 1} de ${GLASS_ML} ml`} onPress={() => addWater(date, to - d.water)} style={{ width: `${100 / 7}%`, padding: 3 }}>
+                <View style={{ height: 38, borderRadius: 8, borderWidth: 2, borderColor: full ? t.water : t.line, backgroundColor: full ? t.water : 'transparent' }} />
+              </Pressable>
+            );
+          })}
         </View>
-        <Muted style={{ marginTop: 8 }}>{litres(d.water)} L de {litres(T.water)} L (1 vaso = {GLASS_ML} ml)</Muted>
       </Card>
 
       {MEALS.map((m) => {
-        const items = d.meals[m];
+        const items = d.meals[m], k = Math.round(items.reduce((a, e) => a + e.k, 0));
         return (
-          <Card key={m}>
-            <Row between><H2>{MEAL_LABEL[m]}</H2><Muted>{Math.round(items.reduce((a, e) => a + e.k, 0))} kcal</Muted></Row>
-            {items.length === 0 ? <Muted style={{ marginTop: 8 }}>Aún no registraste nada.</Muted> : null}
-            {items.map((e) => (
-              <View key={e.id} style={[s.kv, { alignItems: 'center' }]}>
-                <Pressable style={{ flex: 1 }} onPress={() => go(m, e.id)} accessibilityLabel={`Editar ${e.n}`}>
-                  <Body>{e.n}</Body>
-                  <Muted>{e.g.toLocaleString('es')} g · P {Math.round(e.p)} · C {Math.round(e.c)} · G {Math.round(e.f)}{e.ai ? ' · estimado IA' : ''}</Muted>
-                </Pressable>
+          <Card key={m} style={{ paddingVertical: 10 }}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Agregar a ${MEAL_LABEL[m]}`} onPress={() => go(m)} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44 }}>
+              <View style={{ flex: 1 }}><H2>{MEAL_LABEL[m]}</H2></View>
+              {items.length ? <Muted style={{ marginRight: 12 }}>{k.toLocaleString('es')} kcal</Muted> : null}
+              <View style={[s.icon, { width: 40, height: 40, backgroundColor: t.greenLight }]}><Icon name="plus" color={t.greenDark} /></View>
+            </Pressable>
+            {items.map((e, i) => (
+              <Pressable key={e.id} accessibilityRole="button" accessibilityLabel={`Editar ${e.n}`} onPress={() => go(m, e.id)} style={[s.kv, { alignItems: 'center', minHeight: 52 }, i === 0 && { marginTop: 8 }]}>
+                <View style={{ flex: 1 }}><Body>{e.n}</Body><Muted>{amountLabel(e.g, unitOf(e.fid))}</Muted></View>
                 <Body bold>{Math.round(e.k)}</Body>
-                <Pressable accessibilityLabel={`Quitar ${e.n}`} onPress={() => removeEntry(date, m, e.id)} style={{ padding: 8, marginLeft: 4 }}><Text style={{ color: t.muted, fontSize: 16 }}>✕</Text></Pressable>
-              </View>
+              </Pressable>
             ))}
-            <Pressable accessibilityRole="button" onPress={() => go(m)} style={{ paddingTop: 10 }}><Text style={{ color: t.greenDark, fontWeight: '700' }}>＋ Agregar alimento</Text></Pressable>
           </Card>
         );
       })}

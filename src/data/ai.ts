@@ -15,9 +15,9 @@ const asAiError = (e: unknown): Error => {
 /** Mensaje para la persona según el fallo; `fallback` cubre los errores de red u otros. */
 export const aiErrorText = (e: unknown, fallback: string): string => {
   const m = e instanceof Error ? e.message : '';
-  if (m === NEEDS_LOGIN) return 'Inicia sesión en Perfil → Cuenta para usar la IA.';
-  if (m === NOT_CONFIGURED) return 'La IA aún no está activada en el servidor. Mientras tanto, usa Buscar o Crear.';
-  if (m === DAILY_LIMIT) return 'Llegaste al límite de usos de la IA por hoy. Mañana se renueva; mientras tanto, usa Buscar o Crear.';
+  if (m === NEEDS_LOGIN) return 'Inicia sesión en Perfil para usar la IA.';
+  if (m === NOT_CONFIGURED) return 'La IA no está disponible por ahora. Busca el alimento por su nombre.';
+  if (m === DAILY_LIMIT) return 'Llegaste al límite de la IA por hoy. Mañana se renueva; mientras tanto, busca el alimento por su nombre.';
   if (m === NO_CREDIT) return 'La cuenta de Claude se quedó sin saldo. Cárgale crédito en la consola de Claude.';
   return fallback;
 };
@@ -44,6 +44,6 @@ export function sanitize(raw: unknown): AiItem[] {
   if (!Array.isArray(raw)) return [];
   return raw.slice(0, 12).map((x) => {
     const o = (x ?? {}) as Record<string, unknown>;
-    return { n: String(o.n ?? '').trim().slice(0, 60), g: Number(o.g), k: Number(o.k), p: Number(o.p), c: Number(o.c), f: Number(o.f) };
+    return { n: String(o.n ?? '').trim().slice(0, 90), g: Number(o.g), k: Number(o.k), p: Number(o.p), c: Number(o.c), f: Number(o.f) };
   }).filter((x) => x.n && [x.g, x.k, x.p, x.c, x.f].every(Number.isFinite) && x.g > 0 && x.g <= 3000 && x.k >= 0 && x.k <= 4000 && x.p >= 0 && x.p <= 300 && x.c >= 0 && x.c <= 600 && x.f >= 0 && x.f <= 300);
 }

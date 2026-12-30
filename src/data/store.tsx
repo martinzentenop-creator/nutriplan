@@ -1,9 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { calcTargets, refreshTargets } from '@/domain/calc';
 import { today } from '@/domain/dates';
-import { restrictionsKey, generateWeek } from '@/domain/menu';
+import { restrictionsKey, generateWeek, weekDate } from '@/domain/menu';
 import { emptyDay } from '@/domain/nutrition';
 import type { AppState, DayLog, Entry, Food, MealKey, Profile } from '@/domain/types';
+import { mainPart, mergeRemote } from '@/domain/sync';
 import { cloudEnabled, supabase, syncWithCloud, wipeCloud } from './supabase';
 import { initialState, loadState, saveState } from './storage';
 
@@ -48,7 +49,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (!data.session) { setSync('signed-out'); return; }
     setSync('syncing');
     try {
-      const merged = refreshTargets(await syncWithCloud(stateRef.current));
+      const synced = await syncWithCloud(stateRef.current);
+      // Mientras se sincronizaba pudiste agregar algo: se fusiona con el estado actual en vez de reemplazarlo.
+      const merged = refreshTargets(mergeRemote(stateRef.current, mainPart(synced), synced.log));
+      stateRef.current = merged;
       setState(merged);
       saveState(merged);
       setSync('ok');
@@ -109,7 +113,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const s = stateRef.current;
       if (!s.profile) return;
       const key = restrictionsKey(s.profile).split('|')[1];
-      if (!s.week || s.week.diet !== s.profile.diet || s.week.av !== key) mutate((x) => ({ ...x, week: generateWeek(x.profile!) }));
+      // También se renueva cuando la semana guardada ya terminó.
+      if (!s.week || s.week.diet !== s.profile.diet || s.week.av !== key || weekDate(s.week, 6) < today()) mutate((x) => ({ ...x, week: generateWeek(x.profile!) }));
     },
     newWeek: () => mutate((s) => (s.profile ? { ...s, week: generateWeek(s.profile) } : s)),
     toggleChecked: (fid, v) => mutate((s) => (s.week ? { ...s, week: { ...s.week, checked: { ...s.week.checked, [fid]: v } } } : s)),

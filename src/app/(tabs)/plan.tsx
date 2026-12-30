@@ -1,114 +1,114 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, Share, Text, View } from 'react-native';
-import { dayLabel, parseD, today } from '@/domain/dates';
-import { buildMeal, pickSuggestions, shoppingList, SUGGESTIONS, weekDate } from '@/domain/menu';
+import { parseD, today } from '@/domain/dates';
+import { buildMeal, pickSuggestions, shoppingList, weekDate, type BuiltMeal } from '@/domain/menu';
 import { approxPortion } from '@/domain/nutrition';
 import { MEALS, MEAL_LABEL, type MealKey } from '@/domain/types';
 import { useStore } from '@/data/store';
-import { Btn, Card, H1, H2, Muted, Body, Row, Screen, Seg, useStyles } from '@/ui/kit';
+import { Icon } from '@/ui/icons';
+import { Body, Card, H1, H2, IconBtn, LinkBtn, Muted, Row, Screen, Seg, useStyles } from '@/ui/kit';
 
+type Picks = Record<MealKey, number[]>;
+const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 const fmtG = (g: number) => (g >= 1000 ? `${(g / 1000).toLocaleString('es', { maximumFractionDigits: 1 })} kg` : `${g.toLocaleString('es')} g`);
 
+/** Una sugerencia: tocarla muestra los ingredientes; el botón la agrega a hoy (o la quita). */
+function Suggestion({ meal, on, onToggle }: { meal: BuiltMeal; on: boolean; onToggle: () => void }) {
+  const { t, s } = useStyles();
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={{ backgroundColor: t.card, borderRadius: 14, marginTop: 6 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', paddingRight: 8 }}>
+        <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} style={{ flex: 1, padding: 12, minHeight: 60, justifyContent: 'center' }}>
+          <Body>{meal.name}</Body><Muted>{Math.round(meal.sum.k)} kcal</Muted>
+        </Pressable>
+        <IconBtn name={on ? 'check' : 'plus'} tone={on ? 'solid' : 'soft'} label={on ? `Quitar ${meal.name}` : `Agregar ${meal.name} a hoy`} onPress={onToggle} />
+      </View>
+      {open ? (
+        <View style={{ paddingHorizontal: 12, paddingBottom: 8 }}>
+          {meal.items.map((e) => <View key={e.fid} style={s.kv}><Body>{e.n}</Body><Muted style={{ marginLeft: 12 }}>{approxPortion(e.fid, e.g).replace('≈ ', '') || fmtG(e.g)}</Muted></View>)}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 export default function Plan() {
-  const { state, addEntries, ensureWeek, newWeek, toggleChecked } = useStore();
+  const { state, day, addEntries, removeEntry, ensureWeek, newWeek, toggleChecked } = useStore();
   const { s, t } = useStyles();
-  const [mode, setMode] = useState<'day' | 'week'>('day');
-  const [shop, setShop] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
+  const [mode, setMode] = useState<'day' | 'week' | 'shop'>('day');
   const profile = state.profile!, kcal = state.targets!.kcal, r = { diet: profile.diet, avoid: profile.avoid };
-  const pick = () => Object.fromEntries(MEALS.map((m) => [m, pickSuggestions(m, r)])) as Record<MealKey, number[]>;
+  const pick = () => Object.fromEntries(MEALS.map((m) => [m, pickSuggestions(m, r)])) as Picks;
   const rkey = `${profile.diet}|${profile.avoid.join(',')}`;
-  const [dayState, setDayState] = useState(() => ({ key: rkey, pick: pick() }));
+  const [sug, setSug] = useState(() => ({ key: rkey, pick: pick() }));
   // Si cambian la dieta o las alergias, se generan sugerencias nuevas (estado derivado, sin efecto).
-  if (dayState.key !== rkey) setDayState({ key: rkey, pick: pick() });
-  const dayPick = dayState.pick;
-  const setDayPick = (p: Record<MealKey, number[]>) => setDayState({ key: rkey, pick: p });
-  useEffect(() => { if (mode === 'week') ensureWeek(); }, [mode, ensureWeek, rkey]);
+  if (sug.key !== rkey) setSug({ key: rkey, pick: pick() });
+  useEffect(() => { if (mode !== 'day') ensureWeek(); }, [mode, ensureWeek, rkey]);
 
-  const flash = (m: string) => { setToast(m); setTimeout(() => setToast(null), 2000); };
-  const swap = (m: MealKey) => setDayPick({ ...dayPick, [m]: pickSuggestions(m, r, dayPick[m]) });
-  const todayStr = today();
-
-  const MealCard = ({ m, idx, n, actions }: { m: MealKey; idx: number | null; n?: number; actions?: boolean }) => {
-    const b = buildMeal(m, idx, kcal);
-    return (
-      <Card>
-        <Row between><H2>{n ? `Opción ${n}` : MEAL_LABEL[m]}</H2><Muted>{Math.round(b.sum.k)} kcal</Muted></Row>
-        <Body bold>{b.name}</Body>
-        {b.items.map((e) => (
-          <Row key={e.id} between>
-            <View style={{ flex: 1, paddingVertical: 4 }}><Body>{e.n}</Body><Muted>{e.g.toLocaleString('es')} g {approxPortion(e.fid, e.g)}</Muted></View>
-            <Muted>{Math.round(e.k)} kcal</Muted>
-          </Row>
-        ))}
-        <Muted style={{ marginTop: 6 }}>P {Math.round(b.sum.p)} g · C {Math.round(b.sum.c)} g · G {Math.round(b.sum.f)} g</Muted>
-        {actions ? <Btn title="Agregar a hoy" onPress={() => { addEntries(todayStr, m, b.items); flash(`${MEAL_LABEL[m]} agregado a hoy ✓`); }} /> : null}
-      </Card>
-    );
+  /** Lo agregado desde aquí: sugerencia → registros creados, para poder quitarla con el mismo botón. */
+  const [added, setAdded] = useState<Record<string, string[]>>({});
+  const now = today(), log = day(now);
+  const has = (key: string, m: MealKey) => (added[key] ?? []).some((id) => log.meals[m].some((e) => e.id === id));
+  const toggle = (key: string, m: MealKey, b: BuiltMeal) => {
+    if (has(key, m)) return added[key].forEach((id) => removeEntry(now, m, id));
+    addEntries(now, m, b.items);
+    setAdded((a) => ({ ...a, [key]: b.items.map((e) => e.id) }));
   };
 
   const week = state.week;
+  const shop = useMemo(() => (mode === 'shop' && week ? shoppingList(week, kcal) : []), [mode, week, kcal]);
+  const share = () => Share.share({ message: shop.map((c) => `${c.cat.toUpperCase()}\n${c.items.map((i) => `- ${i.n}: ${fmtG(i.g)}`).join('\n')}`).join('\n\n') }).catch(() => {});
+
   return (
     <Screen>
       <H1>Menú</H1>
-      <View style={{ marginTop: 8 }}><Seg value={mode} options={[['day', 'Un día'], ['week', 'Semana + compras']]} onChange={setMode} /></View>
-      {toast ? <Text style={{ color: t.greenDark, fontWeight: '700', marginTop: 8 }}>{toast}</Text> : null}
+      <View style={{ marginTop: 8 }}><Seg value={mode} options={[['day', 'Hoy'], ['week', 'Semana'], ['shop', 'Compras']]} onChange={setMode} /></View>
 
-      {mode === 'day' && (<>
-        <Muted style={{ marginTop: 12 }}>{SUGGESTIONS} sugerencias para cada comida, a la medida de tus {kcal} kcal{profile.diet === 'veg' ? ' (vegetariano)' : ''}. Elige la que quieras y agrégala a tu diario.</Muted>
-        {MEALS.map((m) => (
-          <View key={m} style={{ marginTop: 14 }}>
-            <Row between>
-              <H2>{MEAL_LABEL[m]}</H2>
-              <Pressable accessibilityRole="button" onPress={() => swap(m)}><Text style={{ color: t.greenDark, fontWeight: '700' }}>↻ Otras sugerencias</Text></Pressable>
-            </Row>
-            {dayPick[m].length ? dayPick[m].map((idx, n) => <MealCard key={idx} m={m} idx={idx} n={n + 1} actions />) : <MealCard m={m} idx={null} />}
-          </View>
-        ))}
-      </>)}
+      {mode === 'day' ? MEALS.map((m) => (
+        <View key={m} style={{ marginTop: 16 }}>
+          <Row between><H2>{MEAL_LABEL[m]}</H2><LinkBtn title="Cambiar" onPress={() => setSug({ key: rkey, pick: { ...sug.pick, [m]: pickSuggestions(m, r, sug.pick[m]) } })} /></Row>
+          {sug.pick[m].length ? sug.pick[m].map((idx) => {
+            const key = `${now}:${m}:${idx}`, b = buildMeal(m, idx, kcal);
+            return <Suggestion key={key} meal={b} on={has(key, m)} onToggle={() => toggle(key, m, b)} />;
+          }) : <Muted>No hay opciones con tus restricciones.</Muted>}
+        </View>
+      )) : null}
 
-      {mode === 'week' && week && (<>
+      {mode === 'week' && week ? (
+        <>
+          {week.days.map((d, i) => {
+            const date = weekDate(week, i), meals = MEALS.map((m) => buildMeal(m, d[m], kcal));
+            return (
+              <Card key={date}>
+                <Row between><H2>{date === now ? 'Hoy' : cap(parseD(date).toLocaleDateString('es', { weekday: 'long', day: 'numeric' }))}</H2><Muted>{Math.round(meals.reduce((a, x) => a + x.sum.k, 0)).toLocaleString('es')} kcal</Muted></Row>
+                {meals.map((b, j) => <View key={MEALS[j]} style={{ marginTop: 8 }}><Muted>{MEAL_LABEL[MEALS[j]]}</Muted><Body>{b.name}</Body></View>)}
+              </Card>
+            );
+          })}
+          <View style={{ alignItems: 'center', marginTop: 8 }}><LinkBtn title="Armar otra semana" onPress={newWeek} /></View>
+        </>
+      ) : null}
+
+      {mode === 'shop' && week ? (
         <Card>
-          <H2>Semana desde {parseD(week.start).toLocaleDateString('es', { day: 'numeric', month: 'long' })}</H2>
-          <Muted>Siete días variados, ajustados a tus {kcal} kcal.</Muted>
-          <Row>
-            <View style={{ flex: 1, marginRight: 8 }}><Btn title="↻ Nueva semana" variant="ghost" onPress={newWeek} /></View>
-            <View style={{ flex: 1 }}><Btn title={shop ? 'Ocultar lista' : '🛒 Lista de compras'} onPress={() => setShop(!shop)} /></View>
-          </Row>
+          <Row between><Muted>Para 7 días</Muted><LinkBtn title="Compartir" onPress={share} /></Row>
+          {shop.map((c) => (
+            <View key={c.cat} style={{ marginTop: 10 }}>
+              <H2>{c.cat}</H2>
+              {c.items.map((i) => {
+                const on = !!week.checked[i.fid];
+                return (
+                  <Pressable key={i.fid} accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={() => toggleChecked(i.fid, !on)} style={[s.kv, { alignItems: 'center', minHeight: 44, opacity: on ? 0.45 : 1 }]}>
+                    <View style={{ width: 22, height: 22, borderRadius: 7, borderWidth: 2, borderColor: on ? t.green : t.muted, backgroundColor: on ? t.green : 'transparent', marginRight: 12, alignItems: 'center', justifyContent: 'center' }}>{on ? <Icon name="check" size={16} color={t.onGreen} strokeWidth={2.6} /> : null}</View>
+                    <Text style={[s.text, { flex: 1, textDecorationLine: on ? 'line-through' : 'none' }]}>{i.n}</Text>
+                    <Muted>{fmtG(i.g)}</Muted>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ))}
         </Card>
-        {shop && (
-          <Card>
-            <Row between>
-              <H2>Lista de compras (7 días)</H2>
-              <Pressable accessibilityRole="button" onPress={() => Share.share({ message: shoppingList(week, kcal).map((c) => `${c.cat.toUpperCase()}\n${c.items.map((i) => `- ${i.n}: ${fmtG(i.g)}`).join('\n')}`).join('\n\n') })}><Text style={{ color: t.greenDark, fontWeight: '700' }}>Compartir</Text></Pressable>
-            </Row>
-            {shoppingList(week, kcal).map((c) => (
-              <View key={c.cat}>
-                <Text style={{ color: t.greenDark, fontWeight: '800', fontSize: 12, marginTop: 12, textTransform: 'uppercase' }}>{c.cat}</Text>
-                {c.items.map((i) => {
-                  const on = !!week.checked[i.fid];
-                  return (
-                    <Pressable key={i.fid} accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={() => toggleChecked(i.fid, !on)} style={[s.kv, { alignItems: 'center' }]}>
-                      <Text style={[s.text, { flex: 1, textDecorationLine: on ? 'line-through' : 'none', opacity: on ? 0.5 : 1 }]}>{on ? '☑︎' : '☐'} {i.n} <Text style={s.muted}>{fmtG(i.g)} {approxPortion(i.fid, i.g)}</Text></Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            ))}
-          </Card>
-        )}
-        {week.days.map((d, i) => {
-          const date = weekDate(week, i);
-          const meals = MEALS.map((m) => buildMeal(m, d[m], kcal));
-          return (
-            <Card key={date}>
-              <Row between><H2>{parseD(date).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'short' })}</H2><Muted>{Math.round(meals.reduce((a, x) => a + x.sum.k, 0))} kcal</Muted></Row>
-              {meals.map((b, j) => <View key={j} style={{ marginTop: 8 }}><Muted>{MEAL_LABEL[MEALS[j]].toUpperCase()}</Muted><Body>{b.name}</Body></View>)}
-              <Btn title={`Agregar a ${dayLabel(todayStr === date ? date : todayStr).toLowerCase()}`} variant="ghost" onPress={() => { MEALS.forEach((m, j) => addEntries(todayStr, m, meals[j].items)); flash('Día agregado a hoy ✓'); }} />
-            </Card>
-          );
-        })}
-      </>)}
+      ) : null}
     </Screen>
   );
 }

@@ -4,7 +4,7 @@ import Svg, { Circle, G, Line, Polyline, Rect, Text as SvgText } from 'react-nat
 import { parseD, shift, today } from '@/domain/dates';
 import { dayHasFood, dayTotals } from '@/domain/nutrition';
 import { useStore } from '@/data/store';
-import { Body, Btn, Card, ErrorText, Field, H1, H2, Label, Muted, Row, Screen, useStyles } from '@/ui/kit';
+import { Body, Card, ErrorText, Field, H1, H2, IconBtn, Muted, Row, Screen, useStyles } from '@/ui/kit';
 
 export default function Progress() {
   const { state, logWeight } = useStore();
@@ -16,7 +16,6 @@ export default function Progress() {
   const days = Array.from({ length: 7 }, (_, i) => shift(today(), -(6 - i)));
   const kcals = days.map((d) => dayTotals(state.log[d]).k);
   const logged = days.filter((d) => dayHasFood(state.log[d]));
-  const onTarget = logged.filter((d) => { const k = dayTotals(state.log[d]).k; return k >= T.kcal * 0.9 && k <= T.kcal * 1.1; }).length;
   const avg = logged.length ? Math.round(logged.reduce((a, d) => a + dayTotals(state.log[d]).k, 0) / logged.length) : 0;
   let streak = 0, cur = dayHasFood(state.log[today()]) ? today() : shift(today(), -1);
   while (dayHasFood(state.log[cur])) { streak++; cur = shift(cur, -1); }
@@ -31,7 +30,7 @@ export default function Progress() {
   const ff = Platform.select({ web: 'system-ui, -apple-system, sans-serif', default: undefined });
   const fmt = (n: number) => n.toLocaleString('es', { maximumFractionDigits: 1 });
   const chart = () => {
-    if (weights.length < 2) return <Muted style={{ marginTop: 8 }}>Registra al menos dos pesos para ver tu gráfico.</Muted>;
+    if (weights.length < 2) return null;
     const tg = state.profile!.target, px = 30, py = 18;
     const vals = weights.map((x) => x.w).concat(tg ? [tg] : []);
     const mn = Math.min(...vals) - 1, mx = Math.max(...vals) + 1;
@@ -72,20 +71,23 @@ export default function Progress() {
 
   return (
     <Screen>
-      <H1>Tu progreso</H1>
+      <H1>Progreso</H1>
       <Card>
-        <Row between><H2>Peso</H2><Body bold>{last.w.toLocaleString('es')} kg</Body></Row>
-        {weights.length > 1 ? <Muted>{last.w === first.w ? 'Sin cambios' : `${last.w > first.w ? '+' : '−'}${Math.abs(last.w - first.w).toLocaleString('es', { maximumFractionDigits: 1 })} kg desde el ${parseD(first.d).toLocaleDateString('es', { day: 'numeric', month: 'short' })}`}</Muted> : null}
+        <Row between><H2>Peso</H2><Body bold>{fmt(last.w)} kg</Body></Row>
+        {weights.length > 1 && last.w !== first.w ? <Muted>{last.w > first.w ? '+' : '−'}{fmt(Math.abs(last.w - first.w))} kg desde el {parseD(first.d).toLocaleDateString('es', { day: 'numeric', month: 'short' })}</Muted> : null}
         {chart()}
-        <Label>Registrar peso de hoy (kg)</Label>
-        <Field value={w} onChangeText={setW} keyboardType="decimal-pad" placeholder={fmt(last.w)} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14 }}>
+          <View style={{ flex: 1 }}><Field accessibilityLabel="Peso de hoy en kilos" value={w} onChangeText={setW} onSubmitEditing={save} keyboardType="decimal-pad" placeholder="Peso de hoy (kg)" /></View>
+          <IconBtn name="check" label="Guardar peso" tone="solid" onPress={save} disabled={!w.trim()} />
+        </View>
         <ErrorText>{err}</ErrorText>
-        <Btn title="Guardar" onPress={save} />
-        <Muted style={{ marginTop: 8 }}>Al guardar, recalculamos tus objetivos con tu nuevo peso.</Muted>
       </Card>
-      <Card><H2>Calorías · últimos 7 días</H2>{bars()}<Muted>Naranjo: dentro de ±10% de tu objetivo; rojo: fuera de ese rango ({T.kcal} kcal).</Muted></Card>
-      <View style={{ flexDirection: 'row', gap: 12, marginTop: 12 }}>{stat('Racha', `${streak} ${streak === 1 ? 'día' : 'días'}`)}{stat('Promedio', `${avg} kcal`)}</View>
-      <View style={{ flexDirection: 'row', gap: 12, marginTop: 12 }}>{stat('En objetivo (7d)', `${onTarget} / ${logged.length}`)}{stat('Registrados (7d)', `${logged.length} / 7`)}</View>
+      <Card>
+        <H2>Últimos 7 días</H2>
+        {bars()}
+        <Muted>Línea: tu meta de {T.kcal.toLocaleString('es')} kcal. En rojo, los días lejos de ella.</Muted>
+      </Card>
+      <View style={{ flexDirection: 'row', gap: 12, marginTop: 12 }}>{stat('Días seguidos', String(streak))}{stat('Promedio diario', `${avg.toLocaleString('es')} kcal`)}</View>
     </Screen>
   );
 }

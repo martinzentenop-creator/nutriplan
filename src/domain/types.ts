@@ -95,6 +95,6 @@ export const MEALS: MealKey[] = ['desayuno', 'almuerzo', 'merienda', 'cena'];
 export const MEAL_LABEL: Record<MealKey, string> = {
   desayuno: 'Desayuno',
   almuerzo: 'Almuerzo',
-  merienda: 'Snack / Merienda',
+  merienda: 'Snack',
   cena: 'Cena',
 };

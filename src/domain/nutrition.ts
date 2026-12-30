@@ -1,5 +1,6 @@
 import { ALLERGEN_TAGS, FOODS } from './foods.data';
 import type { Avoid, DayLog, Entry, Food, MealKey } from './types';
+import { shift } from './dates';
 import { MEALS } from './types';
 
 export const r1 = (n: number) => Math.round(n * 10) / 10;
@@ -68,5 +69,49 @@ export function approxPortion(foodId: string, grams: number): string {
   if (n < 0.5) return '';
   return `≈ ${n.toLocaleString('es')} ${n === 1 ? u[0] : u[1]}`;
 }
+
+/** Cantidad que se agrega con un toque: una unidad si el alimento la tiene; si no, 100 g. */
+export const defaultPortion = (f: Pick<Food, 'u'>): { g: number; label: string } =>
+  f.u ? { g: f.u[2], label: `1 ${f.u[0]}` } : { g: 100, label: '100 g' };
+
+/** Cantidad legible: "2 vasos" si calza con medias unidades; si no, los gramos. */
+export function amountLabel(g: number, u?: Food['u']): string {
+  const n = u ? Math.round((g / u[2]) * 2) / 2 : 0;
+  if (u && n >= 0.5 && Math.abs(n * u[2] - g) < 0.06) return `${n.toLocaleString('es')} ${n <= 1 ? u[0] : u[1]}`;
+  return `${g.toLocaleString('es')} g`;
+}
+
+/** Reconstruye el alimento (valores por 100 g) desde algo ya registrado, p. ej. lo que estimó la IA. */
+export const foodOfEntry = (e: Entry): Food => ({
+  id: e.fid, n: e.n, k: (e.k / e.g) * 100, p: (e.p / e.g) * 100, c: (e.c / e.g) * 100, f: (e.f / e.g) * 100,
+});
+
+/** Lo último que registraste, sin repetir: primero lo de esta comida y después lo de las demás. */
+export function recentEntries(log: Record<string, DayLog>, meal: MealKey, limit = 8, maxDays = 60): Entry[] {
+  const days = Object.keys(log).sort().reverse().slice(0, maxDays);
+  const seen = new Set<string>(), out: Entry[] = [];
+  for (const m of [meal, ...MEALS.filter((x) => x !== meal)]) for (const d of days) for (const e of [...(log[d].meals[m] ?? [])].reverse()) {
+    const key = normText(e.n);
+    if (seen.has(key)) continue;
+    seen.add(key); out.push(e);
+    if (out.length >= limit) return out;
+  }
+  return out;
+}
+
+/** La misma comida del último día en que la registraste (hasta una semana atrás). */
+export function lastMeal(log: Record<string, DayLog>, meal: MealKey, date: string): { date: string; items: Entry[] } | null {
+  for (let i = 1; i <= 7; i++) {
+    const d = shift(date, -i), items = log[d]?.meals[meal] ?? [];
+    if (items.length) return { date: d, items };
+  }
+  return null;
+}
+
+/** ¿Lo escrito describe una comida ("2 huevos y pan con palta") en vez de un producto ("leche colun")? */
+export const looksLikeMeal = (text: string): boolean => {
+  const t = normText(text.trim());
+  return t.split(/\s+/).length >= 4 || (/\s/.test(t) && (/^\d|,/.test(t) || /\s(y|con|mas)\s/.test(t)));
+};
 
 export type { MealKey };

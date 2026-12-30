@@ -2,6 +2,7 @@ import { useMemo, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
+import { Icon, type IconName } from './icons';
 import { DISPLAY_FONT, useTheme, type Theme } from './theme';
 
 export function useStyles() {
@@ -26,7 +27,7 @@ const makeStyles = (t: Theme) => StyleSheet.create({
   input: { backgroundColor: t.card, borderRadius: 12, borderWidth: 1.5, borderColor: t.line, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16, color: t.ink },
   label: { fontSize: 13, color: t.muted, marginTop: 12, marginBottom: 4 },
   seg: { flexDirection: 'row', backgroundColor: t.line, borderRadius: 10, padding: 3, gap: 3 },
-  segItem: { flex: 1, paddingVertical: 8, borderRadius: 8, alignItems: 'center' },
+  segItem: { flex: 1, paddingVertical: 10, borderRadius: 8, alignItems: 'center' },
   segOn: { backgroundColor: t.card },
   chip: { paddingHorizontal: 13, paddingVertical: 8, borderRadius: 99, backgroundColor: t.card, borderWidth: 1.5, borderColor: t.line },
   chipOn: { backgroundColor: t.greenLight, borderColor: t.green },
@@ -34,6 +35,7 @@ const makeStyles = (t: Theme) => StyleSheet.create({
   optOn: { borderColor: t.green, backgroundColor: t.greenLight },
   track: { height: 7, borderRadius: 9, backgroundColor: t.line, marginTop: 4, overflow: 'hidden' },
   kv: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.line },
+  icon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   err: { color: t.bad, fontSize: 14, marginTop: 10 },
   note: { backgroundColor: t.greenLight, borderRadius: 12, padding: 12, marginTop: 12 },
 });
@@ -70,6 +72,38 @@ export function Btn({ title, onPress, variant = 'solid', disabled }: { title: st
     <Pressable accessibilityRole="button" onPress={onPress} disabled={disabled} style={[s.btn, variant === 'ghost' && s.btnGhost, variant === 'danger' && s.btnDanger, disabled && { opacity: 0.5 }]}>
       <Text style={[s.btnText, variant === 'ghost' && { color: t.greenDark }, variant === 'danger' && { color: t.bad }]}>{title}</Text>
     </Pressable>
+  );
+}
+
+/** Botón redondeado de solo ícono; `label` es lo que lee el lector de pantalla. */
+export function IconBtn({ name, label, onPress, tone = 'plain', disabled }: { name: IconName; label: string; onPress: () => void; tone?: 'plain' | 'soft' | 'solid'; disabled?: boolean }) {
+  const { t, s } = useStyles();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} disabled={disabled} style={[s.icon, tone !== 'plain' && { backgroundColor: tone === 'soft' ? t.greenLight : t.green }, disabled && { opacity: 0.25 }]}>
+      <Icon name={name} color={tone === 'solid' ? t.onGreen : tone === 'soft' ? t.greenDark : t.ink} />
+    </Pressable>
+  );
+}
+
+/** Acción secundaria en texto. */
+export function LinkBtn({ title, onPress, danger, disabled }: { title: string; onPress: () => void; danger?: boolean; disabled?: boolean }) {
+  const { t } = useStyles();
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} disabled={disabled} style={{ minHeight: 44, marginVertical: -8, justifyContent: 'center', opacity: disabled ? 0.5 : 1 }}>
+      <Text style={{ color: danger ? t.bad : t.greenDark, fontWeight: '700', fontSize: 15 }}>{title}</Text>
+    </Pressable>
+  );
+}
+
+/** Encabezado de pantallas que se abren encima: título y un solo botón para salir. */
+export function SheetHeader({ title, onBack, onClose }: { title: string; onBack?: () => void; onClose?: () => void }) {
+  const { s } = useStyles();
+  return (
+    <View style={[s.row, { gap: 4, minHeight: 44 }]}>
+      {onBack ? <View style={{ marginLeft: -12 }}><IconBtn name="back" label="Volver" onPress={onBack} /></View> : null}
+      <Text accessibilityRole="header" numberOfLines={2} style={[s.h2, { flex: 1, fontSize: 26 }]}>{title}</Text>
+      {onClose ? <View style={{ marginRight: -12 }}><IconBtn name="close" label="Cerrar" onPress={onClose} /></View> : null}
+    </View>
   );
 }
 
@@ -133,7 +167,7 @@ export function MacroBar({ label, value, target, color }: { label: string; value
   );
 }
 
-export function Ring({ value, target, size = 132 }: { value: number; target: number; size?: number }) {
+export function Ring({ value, target, size = 140 }: { value: number; target: number; size?: number }) {
   const { t, s } = useStyles();
   const r = (size - 14) / 2, C = 2 * Math.PI * r, pct = Math.min(1, value / Math.max(1, target)), over = value > target * 1.05;
   const left = Math.round(target - value);
@@ -144,7 +178,8 @@ export function Ring({ value, target, size = 132 }: { value: number; target: num
         <Circle cx={size / 2} cy={size / 2} r={r} stroke={over ? t.warn : t.green} strokeWidth={12} fill="none" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - pct)} />
       </Svg>
       <Text style={[s.h1, { fontSize: 32 }]}>{Math.abs(left)}</Text>
-      <Text style={s.muted}>{left >= 0 ? 'kcal restantes' : 'kcal de más'}</Text>
+      <Text style={[s.muted, { fontSize: 13 }]}>{left >= 0 ? 'kcal restantes' : 'kcal de más'}</Text>
+      <Text style={[s.muted, { fontSize: 12 }]}>de {target.toLocaleString('es')}</Text>
     </View>
   );
 }

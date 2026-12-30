@@ -1,24 +1,24 @@
 import { Redirect, Tabs } from 'expo-router';
-import { Text } from 'react-native';
+import type { ColorValue } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '@/data/store';
+import { Icon, type IconName } from '@/ui/icons';
 import { useTheme } from '@/ui/theme';
 
-function TabIcon({ emoji, focused }: { emoji: string; focused: boolean }) {
-  return <Text style={{ fontSize: 20, opacity: focused ? 1 : 0.55 }}>{emoji}</Text>;
-}
-const icon = (emoji: string) => function Icon({ focused }: { focused: boolean }) { return <TabIcon emoji={emoji} focused={focused} />; };
+const icon = (name: IconName) => function TabIcon({ color }: { color: ColorValue }) { return <Icon name={name} color={String(color)} />; };
 
 export default function TabsLayout() {
   const t = useTheme();
+  const { bottom } = useSafeAreaInsets();
   const { ready, state } = useStore();
   if (!ready) return null;
   if (!state.profile) return <Redirect href="/onboarding" />;
   return (
-    <Tabs screenOptions={{ headerShown: false, tabBarActiveTintColor: t.greenDark, tabBarInactiveTintColor: t.muted, tabBarStyle: { backgroundColor: t.card, borderTopColor: t.line } }}>
-      <Tabs.Screen name="index" options={{ title: 'Hoy', tabBarIcon: icon('📅') }} />
-      <Tabs.Screen name="plan" options={{ title: 'Menú', tabBarIcon: icon('🍽️') }} />
-      <Tabs.Screen name="progress" options={{ title: 'Progreso', tabBarIcon: icon('📈') }} />
-      <Tabs.Screen name="profile" options={{ title: 'Perfil', tabBarIcon: icon('👤') }} />
+    <Tabs screenOptions={{ headerShown: false, tabBarActiveTintColor: t.green, tabBarInactiveTintColor: t.muted, tabBarStyle: { backgroundColor: t.bg, borderTopColor: t.line, height: 62 + bottom, paddingTop: 4, paddingBottom: bottom + 6 }, tabBarLabelStyle: { fontSize: 12, lineHeight: 16 } }}>
+      <Tabs.Screen name="index" options={{ title: 'Hoy', tabBarIcon: icon('today') }} />
+      <Tabs.Screen name="plan" options={{ title: 'Menú', tabBarIcon: icon('menu') }} />
+      <Tabs.Screen name="progress" options={{ title: 'Progreso', tabBarIcon: icon('chart') }} />
+      <Tabs.Screen name="profile" options={{ title: 'Perfil', tabBarIcon: icon('user') }} />
     </Tabs>
   );
 }

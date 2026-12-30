@@ -5,7 +5,7 @@ import { ACTIVITY, GLASS_ML, GOALS, PACE_LABEL, calcTargets, validateBasics, wee
 import { AVOID_LABELS } from '@/domain/foods.data';
 import type { ActivityLevel, Avoid, Diet, Goal, Pace, Profile, Sex } from '@/domain/types';
 import { useStore } from '@/data/store';
-import { Body, Btn, Card, Chip, ErrorText, Field, H1, H2, KV, Label, Muted, Option, Row, Screen, Seg, useStyles } from '@/ui/kit';
+import { Body, Btn, Card, Chip, ErrorText, Field, H1, H2, KV, Label, LinkBtn, Muted, Option, Row, Screen, Seg, useStyles } from '@/ui/kit';
 import { installHint } from '@/ui/web';
 
 interface Draft { name: string; goal: Goal; sex: Sex; age: string; height: string; weight: string; activity: ActivityLevel; pace: Pace; target: string; diet: Diet; avoid: Avoid[] }
@@ -52,23 +52,18 @@ export default function Onboarding() {
   let body;
   if (step === 0) {
     body = (<>
-      <H1>{editing ? 'Editar mi perfil' : 'Come bien, según tu objetivo 🥗'}</H1>
-      <Muted>Calculamos tus calorías y macros con tus datos y te ayudamos a cumplirlos cada día.</Muted>
+      <H1>¿Cuál es tu objetivo?</H1>
       {hint === 'ios' && !editing ? (
         <Card>
-          <H2>📲 Instálala en tu iPhone</H2>
-          <Muted style={{ marginTop: 6 }}>Antes de empezar: en Safari toca Compartir (el cuadrado con la flecha hacia arriba), luego «Agregar a inicio», y abre NutriPlan desde el ícono nuevo. Los datos que registres aquí en Safari no pasan solos a la app instalada.</Muted>
+          <H2>Instálala en tu iPhone</H2>
+          <Muted style={{ marginTop: 6 }}>Toca Compartir y luego «Agregar a inicio». Después ábrela desde el ícono nuevo.</Muted>
         </Card>
       ) : null}
-      <Label>¿Cómo te llamas? (opcional)</Label>
-      <Field value={d.name} onChangeText={(v) => set('name', v)} placeholder="Tu nombre" maxLength={30} />
-      <Label>¿Cuál es tu objetivo?</Label>
-      {(Object.keys(GOALS) as Goal[]).map((k) => <Option key={k} title={`${GOALS[k].emoji} ${GOALS[k].label}`} desc={GOALS[k].desc} on={d.goal === k} onPress={() => set('goal', k)} />)}
+      {(Object.keys(GOALS) as Goal[]).map((k) => <Option key={k} title={GOALS[k].label} desc={GOALS[k].desc} on={d.goal === k} onPress={() => set('goal', k)} />)}
     </>);
   } else if (step === 1) {
     body = (<>
       <H1>Sobre ti</H1>
-      <Muted>Estos datos se usan solo para calcular tu gasto energético.</Muted>
       <Label>Sexo biológico</Label>
       <Seg value={d.sex} options={[['f', 'Mujer'], ['m', 'Hombre']]} onChange={(v) => set('sex', v)} />
       <Label>Edad (años)</Label>
@@ -80,8 +75,7 @@ export default function Onboarding() {
     </>);
   } else if (step === 2) {
     body = (<>
-      <H1>Tu nivel de actividad</H1>
-      <Muted>Piensa en una semana típica, incluyendo trabajo y ejercicio.</Muted>
+      <H1>¿Cuánto te mueves?</H1>
       {(Object.keys(ACTIVITY) as ActivityLevel[]).map((k) => <Option key={k} title={ACTIVITY[k].label} desc={ACTIVITY[k].desc} on={d.activity === k} onPress={() => set('activity', k)} />)}
     </>);
   } else if (step === 3) {
@@ -99,30 +93,29 @@ export default function Onboarding() {
       </>)}
       <Label>Tipo de alimentación</Label>
       <Seg value={d.diet} options={[['omni', 'Come de todo'], ['veg', 'Vegetariana']]} onChange={(v) => set('diet', v)} />
-      <Label>Alergias o alimentos que evitas</Label>
+      <Label>¿Evitas algo?</Label>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {(Object.keys(AVOID_LABELS) as Avoid[]).map((k) => (
           <Chip key={k} label={AVOID_LABELS[k]} on={d.avoid.includes(k)} onPress={() => set('avoid', d.avoid.includes(k) ? d.avoid.filter((x) => x !== k) : [...d.avoid, k])} />
         ))}
       </View>
-      <Muted style={{ marginTop: 8 }}>Los quitamos de tus menús y te avisamos en la búsqueda. Si tienes una alergia, revisa siempre las etiquetas: nuestras marcas son aproximadas.</Muted>
+      <Muted style={{ marginTop: 8 }}>Si tienes una alergia, revisa siempre la etiqueta.</Muted>
     </>);
   } else {
     const p = toProfile(d), tg = calcTargets(p), weeks = weeksToTarget(p, tg);
     const pc = (g: number, k: number) => Math.round((g * k) / tg.kcal * 100);
     body = (<>
-      <Muted>Tu plan personalizado</Muted>
+      <Muted>Tu plan</Muted>
       <Row><H1>{tg.kcal}</H1><Muted style={{ marginLeft: 8 }}>kcal al día</Muted></Row>
       <Card>
         <KV k="Proteína" v={`${tg.prot} g · ${pc(tg.prot, 4)}%`} />
         <KV k="Carbohidratos" v={`${tg.carb} g · ${pc(tg.carb, 4)}%`} />
         <KV k="Grasas" v={`${tg.fat} g · ${pc(tg.fat, 9)}%`} />
-        <KV k="Agua sugerida" v={`${tg.water} vasos de ${GLASS_ML} ml`} />
+        <KV k="Agua" v={`${tg.water} vasos de ${GLASS_ML} ml`} />
       </Card>
-      <Muted style={{ marginTop: 12 }}>Metabolismo basal ≈ {tg.bmr} kcal · gasto total ≈ {tg.tdee} kcal/día (Mifflin-St Jeor × actividad).{p.goal !== 'maintain' ? ` Ritmo estimado: ${rateText(tg.rate)}` : ''}</Muted>
-      {weeks ? <Body>🎯 Llegar a {p.target} kg tomaría unas {weeks} semanas si sigues el plan.</Body> : null}
-      {tg.floored ? <View style={s.note}><Muted style={{ color: t.ink }}>Ajustamos tu objetivo al mínimo de {p.sex === 'm' ? 1500 : 1200} kcal por seguridad, así que tu ritmo real será más lento.</Muted></View> : null}
-      <View style={s.note}><Muted style={{ color: t.ink }}>Estimación orientativa, no reemplaza a un profesional de la salud. Si estás embarazada, tienes una condición médica o antecedentes de trastornos alimentarios, consulta antes de hacer cambios.</Muted></View>
+      {weeks ? <View style={{ marginTop: 12 }}><Body>Llegarías a {p.target} kg en unas {weeks} semanas.</Body></View> : null}
+      {tg.floored ? <View style={s.note}><Muted style={{ color: t.ink }}>Por seguridad no bajamos de {p.sex === 'm' ? 1500 : 1200} kcal, así que avanzarás más lento.</Muted></View> : null}
+      <View style={s.note}><Muted style={{ color: t.ink }}>Es una estimación. Si estás embarazada, tienes una condición médica o antecedentes de trastornos alimentarios, consulta antes a un profesional.</Muted></View>
     </>);
   }
 
@@ -132,7 +125,7 @@ export default function Onboarding() {
       {body}
       <ErrorText>{err}</ErrorText>
       <Btn title={step === 4 ? (editing ? 'Guardar cambios' : 'Empezar') : step === 3 ? 'Ver mi plan' : 'Continuar'} onPress={next} />
-      {step > 0 ? <Btn title="Atrás" variant="ghost" onPress={() => { setErr(null); setStep(step - 1); }} /> : editing ? <Btn title="Cancelar" variant="ghost" onPress={() => router.back()} /> : null}
+      <View style={{ alignItems: 'center', marginTop: 6 }}>{step > 0 ? <LinkBtn title="Atrás" onPress={() => { setErr(null); setStep(step - 1); }} /> : editing ? <LinkBtn title="Cancelar" onPress={() => router.back()} /> : null}</View>
     </Screen>
   );
 }

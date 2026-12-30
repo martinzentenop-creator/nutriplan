@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { GLASS_ML, calcTargets, refreshTargets, weeksToTarget } from './calc';
 import { ALLERGEN_TAGS, AVOID_LABELS, FOODS } from './foods.data';
 import { buildMeal, generateWeek, pickSuggestions, shoppingList, slotOptions, SUGGESTIONS } from './menu';
-import { conflicts, dayTotals, emptyDay, entryOf, searchFoods } from './nutrition';
+import { amountLabel, conflicts, dayTotals, emptyDay, entryOf, foodOfEntry, lastMeal, looksLikeMeal, recentEntries, searchFoods } from './nutrition';
+import { mainPart, mergeRemote } from './sync';
 import { TEMPLATES } from './templates.data';
 import { EMPTY_STRAVA, burnedOn, creditOn, groupByDay, needsFetch, sportLabel, type StravaAct, type StravaState } from './strava';
-import { MEALS, type Avoid } from './types';
+import { MEALS, type AppState, type Avoid, type DayLog } from './types';
 
 const base = { sex: 'm', age: 28, height: 175, weight: 82, activity: 'mod', goal: 'lose', pace: 'mod' } as const;
 
@@ -151,5 +152,51 @@ describe('diario y búsqueda', () => {
     const r = searchFoods('huevo', []);
     expect(r[0].id).toBe('huevo');
     expect(searchFoods('platano', []).length).toBeGreaterThan(0);
+  });
+});
+
+describe('agregar más rápido', () => {
+  const e = (n: string, g = 100) => ({ ...entryOf(FOODS.huevo, g), n });
+  const dayWith = (meals: Partial<DayLog['meals']>, u = 1): DayLog => ({ ...emptyDay(), meals: { ...emptyDay().meals, ...meals }, u });
+  const log = {
+    '2026-12-27': dayWith({ desayuno: [e('Avena')] }),
+    '2026-12-28': dayWith({ desayuno: [e('Huevo'), e('Café')], cena: [e('Sopa')] }),
+    '2026-12-29': dayWith({ cena: [e('HUEVO')] }),
+  };
+  it('recientes: primero lo de la misma comida, de lo más nuevo a lo más viejo y sin repetir', () => {
+    expect(recentEntries(log, 'desayuno').map((x) => x.n)).toEqual(['Café', 'Huevo', 'Avena', 'Sopa']);
+    expect(recentEntries(log, 'desayuno', 2)).toHaveLength(2);
+    expect(recentEntries({}, 'cena')).toEqual([]);
+  });
+  it('repetir: toma el último día con esa comida, hasta una semana atrás', () => {
+    expect(lastMeal(log, 'desayuno', '2026-12-30')?.date).toBe('2026-12-28');
+    expect(lastMeal(log, 'almuerzo', '2026-12-30')).toBeNull();
+    expect(lastMeal(log, 'desayuno', '2027-01-10')).toBeNull();
+  });
+  it('muestra la cantidad en unidades cuando calza', () => {
+    expect(amountLabel(400, ['vaso', 'vasos', 200])).toBe('2 vasos');
+    expect(amountLabel(100, ['vaso', 'vasos', 200])).toBe('0,5 vaso');
+    expect(amountLabel(130, ['vaso', 'vasos', 200])).toBe('130 g');
+    expect(amountLabel(130)).toBe('130 g');
+  });
+  it('reconstruye el alimento de un registro', () => {
+    const f = foodOfEntry(entryOf(FOODS.huevo, 50));
+    expect(Math.round(f.k)).toBe(Math.round(FOODS.huevo.k));
+  });
+  it('distingue una comida descrita de un producto', () => {
+    for (const x of ['2 huevos y pan', 'pan con palta', 'arroz, pollo', 'un plato grande de porotos']) expect(looksLikeMeal(x)).toBe(true);
+    for (const x of ['leche entera colun', 'soprole', 'pan', '7up', '']) expect(looksLikeMeal(x)).toBe(false);
+  });
+});
+
+describe('sincronización', () => {
+  it('no pierde lo agregado mientras se sincronizaba ni lo que llegó de la cuenta', () => {
+    const base: AppState = { profile: null, targets: null, log: {}, weights: [], custom: [], week: null, resetAt: 0, u: 5 };
+    const d = (u: number, n: number): DayLog => ({ ...emptyDay(), water: n, u });
+    const synced = { ...base, log: { '2026-12-29': d(10, 3), '2026-12-30': d(20, 1) } };   // salió con 1 vaso y trajo el día 29
+    const now = { ...base, log: { '2026-12-30': d(30, 2) } };                              // mientras tanto se agregó otro vaso
+    const r = mergeRemote(now, mainPart(synced), synced.log);
+    expect(r.log['2026-12-30'].water).toBe(2);
+    expect(r.log['2026-12-29'].water).toBe(3);
   });
 });

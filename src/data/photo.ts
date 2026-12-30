@@ -1,6 +1,6 @@
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
-import { Platform } from 'react-native';
+import { Alert, Platform } from 'react-native';
 
 export interface Photo { uri: string; base64: string }
 
@@ -18,4 +18,13 @@ export async function pickPhoto(source: 'camera' | 'library'): Promise<Photo | n
   const img = await (await ctx.renderAsync()).saveAsync({ format: SaveFormat.JPEG, compress: 0.7, base64: true });
   if (!img.base64) throw new Error('no-base64');
   return { uri: img.uri, base64: img.base64 };
+}
+
+/** Pregunta de dónde sacar la foto. En el navegador no hace falta: el propio iPhone ofrece cámara o fototeca. */
+export function choosePhotoSource(): Promise<'camera' | 'library' | null> {
+  return new Promise((ok) => Alert.alert('Foto de tu comida', undefined, [
+    { text: 'Tomar foto', onPress: () => ok('camera') },
+    { text: 'Elegir de la galería', onPress: () => ok('library') },
+    { text: 'Cancelar', style: 'cancel', onPress: () => ok(null) },
+  ], { cancelable: true, onDismiss: () => ok(null) }));
 }
