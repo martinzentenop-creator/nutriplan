@@ -82,6 +82,8 @@ export interface DayLog {
   meals: Record<MealKey, Entry[]>;
   water: number;
   ex?: Exercise[];
+  /** Tomas de cada suplemento ese día (id → cuántas) */
+  sup?: Record<string, number>;
   /** timestamp de última modificación (para sincronizar) */
   u: number;
 }
@@ -106,6 +108,9 @@ export interface SavedMeal { id: string; n: string; items: Entry[] }
 /** Ayuno: horas elegidas y, si hay uno en curso, cuándo empezó (ms) */
 export interface Fast { h: number; start: number | null }
 
+/** Suplemento de la lista diaria. `x` = tomas al día; `d` = desde cuándo está en la lista. */
+export interface Supplement { id: string; n: string; dose?: string; x: number; d: string }
+
 export interface AppState {
   profile: Profile | null;
   targets: Targets | null;
@@ -116,6 +121,7 @@ export interface AppState {
   meals: SavedMeal[];
   measures: MeasureEntry[];
   fast: Fast | null;
+  supps: Supplement[];
   resetAt: number;
   u: number;
 }

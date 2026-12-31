@@ -1,10 +1,10 @@
 import type { AppState, DayLog } from './types';
 
 /** Parte "principal" del estado (todo menos los registros diarios). */
-export type MainPart = Pick<AppState, 'profile' | 'targets' | 'weights' | 'custom' | 'week' | 'meals' | 'measures' | 'fast' | 'resetAt' | 'u'>;
+export type MainPart = Pick<AppState, 'profile' | 'targets' | 'weights' | 'custom' | 'week' | 'meals' | 'measures' | 'fast' | 'supps' | 'resetAt' | 'u'>;
 
 export const mainPart = (s: AppState): MainPart => ({
-  profile: s.profile, targets: s.targets, weights: s.weights, custom: s.custom, week: s.week, meals: s.meals, measures: s.measures, fast: s.fast, resetAt: s.resetAt, u: s.u,
+  profile: s.profile, targets: s.targets, weights: s.weights, custom: s.custom, week: s.week, meals: s.meals, measures: s.measures, fast: s.fast, supps: s.supps, resetAt: s.resetAt, u: s.u,
 });
 
 /**
@@ -18,6 +18,7 @@ export function mergeRemote(local: AppState, remoteMain: MainPart | null, remote
       ...next, ...remoteMain, week: remoteMain.week ?? null, weights: remoteMain.weights ?? [], custom: remoteMain.custom ?? [],
       // Un teléfono con una versión anterior no envía estos datos: en ese caso se conservan los de este.
       meals: remoteMain.meals ?? local.meals ?? [], measures: remoteMain.measures ?? local.measures ?? [], fast: remoteMain.fast === undefined ? local.fast ?? null : remoteMain.fast,
+      supps: remoteMain.supps ?? local.supps ?? [],
     };
   }
   const cut = next.resetAt ?? 0;

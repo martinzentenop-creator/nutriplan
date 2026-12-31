@@ -1,3 +1,4 @@
+import { suppsOn } from './supplements';
 import { describe, expect, it } from 'vitest';
 import { suggestAdjustment, weightSlope } from './adaptive';
 import { calcTargets, minHealthyWeight } from './calc';
@@ -100,13 +101,22 @@ describe('recetas, comidas propias y fibra', () => {
 });
 
 describe('sincronización de los datos nuevos', () => {
-  const base: AppState = { profile: P, targets: T, log: {}, weights: [], custom: [], week: null, meals: [{ id: 'm', n: 'Mi almuerzo', items: [] }], measures: [{ d: NOW, waist: 80 }], fast: { h: 16, start: 5 }, resetAt: 0, u: 1 };
+  const base: AppState = { profile: P, targets: T, log: {}, weights: [], custom: [], week: null, meals: [{ id: 'm', n: 'Mi almuerzo', items: [] }], measures: [{ d: NOW, waist: 80 }], fast: { h: 16, start: 5 }, supps: [{ id: 's', n: 'Creatina', x: 1, d: NOW }], resetAt: 0, u: 1 };
   it('una versión anterior de la app no borra comidas, medidas ni ayuno', () => {
     const old = { profile: P, targets: T, weights: [], custom: [], week: null, resetAt: 0, u: 9 } as unknown as MainPart;
     const m = mergeRemote(base, old, {});
-    expect([m.meals.length, m.measures.length, m.fast?.h]).toEqual([1, 1, 16]);
+    expect([m.meals.length, m.measures.length, m.fast?.h, m.supps.length]).toEqual([1, 1, 16, 1]);
   });
   it('gana lo más nuevo, también al apagar el ayuno', () => {
     expect(mergeRemote(base, mainPart({ ...base, fast: null, meals: [], u: 9 }), {})).toMatchObject({ fast: null, meals: [] });
+  });
+});
+
+describe('suplementos', () => {
+  const s = { id: 'a', n: 'Creatina', x: 1, d: '2026-12-20' };
+  it('aparecen desde que se agregan, o antes si ese día se marcaron', () => {
+    expect(suppsOn([s], {}, '2026-12-19')).toEqual([]);
+    expect(suppsOn([s], {}, '2026-12-20')).toEqual([s]);
+    expect(suppsOn([s], { a: 1 }, '2026-12-19')).toEqual([s]);
   });
 });

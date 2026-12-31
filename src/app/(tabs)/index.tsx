@@ -1,7 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { GLASS_ML } from '@/domain/calc';
 import { dayLabel, shift, today } from '@/domain/dates';
 import { MEALS, MEAL_LABEL, type MealKey } from '@/domain/types';
 import { FOODS } from '@/domain/foods.data';
@@ -15,13 +14,12 @@ import { FastCard } from '@/ui/FastCard';
 import { FoodPic } from '@/ui/FoodPic';
 import { Icon } from '@/ui/icons';
 import { Body, Card, H1, H2, IconBtn, Muted, MacroBar, Ring, Row, Screen, useStyles } from '@/ui/kit';
-
-const litres = (glasses: number) => ((glasses * GLASS_ML) / 1000).toLocaleString('es', { maximumFractionDigits: 1 });
-const MAX_GLASSES = 30;
+import { SupplementsCard } from '@/ui/SupplementsCard';
+import { WaterCard } from '@/ui/WaterCard';
 
 export default function Today() {
   const router = useRouter();
-  const { state, day, addWater } = useStore();
+  const { state, day } = useStore();
   const { s, t } = useStyles();
   const [date, setDate] = useState(today());
   const { state: strava, busy: stravaBusy } = useStrava();
@@ -32,8 +30,6 @@ export default function Today() {
   const tot = dayTotals(d), isToday = date === today();
   const go = (meal: MealKey, id?: string) => router.push({ pathname: '/add-food', params: { meal, date, ...(id ? { edit: id } : {}) } });
   const foodOf = (fid: string) => FOODS[fid] ?? state.custom.find((f) => f.id === fid);
-  // Al completar la meta aparece un vaso más, por si sigues tomando.
-  const glasses = Math.min(MAX_GLASSES, Math.max(T.water, d.water + 1));
 
   return (
     <Screen>
@@ -69,20 +65,8 @@ export default function Today() {
         </Card>
       ) : null}
 
-      <Card>
-        <Row between><H2>Agua</H2><Muted>{litres(d.water)} de {litres(T.water)} L</Muted></Row>
-        {/* Tocar un vaso llena hasta ahí; tocar el último lleno lo vacía. */}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 8, marginHorizontal: -3 }}>
-          {Array.from({ length: glasses }, (_, i) => {
-            const full = i < d.water, to = i + 1 === d.water ? i : i + 1;
-            return (
-              <Pressable key={i} accessibilityRole="button" aria-selected={full} accessibilityLabel={`Vaso ${i + 1} de ${GLASS_ML} ml`} onPress={() => addWater(date, to - d.water)} style={{ width: `${100 / 7}%`, padding: 3 }}>
-                <View style={{ height: 38, borderRadius: 8, borderWidth: 2, borderColor: full ? t.water : t.line, backgroundColor: full ? t.water : 'transparent' }} />
-              </Pressable>
-            );
-          })}
-        </View>
-      </Card>
+      <WaterCard date={date} />
+      <SupplementsCard date={date} />
 
       {isToday && state.fast ? <FastCard /> : null}
 

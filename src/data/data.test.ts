@@ -6,7 +6,7 @@ import { mergeRemote } from '@/domain/sync';
 import { emptyDay, foodConflicts } from '@/domain/nutrition';
 import type { AppState } from '@/domain/types';
 
-const base = (): AppState => ({ profile: null, targets: null, log: {}, weights: [], custom: [], week: null, meals: [], measures: [], fast: null, resetAt: 0, u: 0 });
+const base = (): AppState => ({ profile: null, targets: null, log: {}, weights: [], custom: [], week: null, meals: [], measures: [], fast: null, supps: [], resetAt: 0, u: 0 });
 
 describe('Open Food Facts', () => {
   it('convierte un producto con nutrientes por 100 g', () => {

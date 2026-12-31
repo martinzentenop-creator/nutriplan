@@ -3,7 +3,7 @@ import { calcTargets, refreshTargets } from '@/domain/calc';
 import { today } from '@/domain/dates';
 import { restrictionsKey, generateWeek, slotOptions, weekDate } from '@/domain/menu';
 import { emptyDay } from '@/domain/nutrition';
-import type { AppState, DayLog, Entry, Exercise, Fast, Food, MealKey, MeasureEntry, Profile, SavedMeal } from '@/domain/types';
+import type { AppState, DayLog, Entry, Exercise, Fast, Food, MealKey, MeasureEntry, Profile, SavedMeal, Supplement } from '@/domain/types';
 import { mainPart, mergeRemote } from '@/domain/sync';
 import { cloudEnabled, supabase, syncWithCloud, wipeCloud } from './supabase';
 import { setChat } from './ai';
@@ -30,6 +30,10 @@ interface Store {
   setFast: (f: Fast | null) => void;
   saveMeal: (m: SavedMeal) => void;
   removeMeal: (id: string) => void;
+  saveSupp: (x: Supplement) => void;
+  removeSupp: (id: string) => void;
+  /** Fija cuántas tomas de un suplemento llevas ese día. */
+  takeSupp: (ds: string, id: string, n: number) => void;
   /** Cambia la meta diaria: gasto medido y/o ajuste manual. */
   tuneTargets: (t: Pick<Profile, 'tdee' | 'adj'>) => void;
   addCustomFood: (f: Food) => void;
@@ -134,6 +138,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setFast: (fast) => mutate((s) => ({ ...s, fast })),
     saveMeal: (m) => mutate((s) => ({ ...s, meals: s.meals.some((x) => x.id === m.id) ? s.meals.map((x) => (x.id === m.id ? m : x)) : [m, ...s.meals] })),
     removeMeal: (id) => mutate((s) => ({ ...s, meals: s.meals.filter((x) => x.id !== id) })),
+    saveSupp: (x) => mutate((s) => ({ ...s, supps: s.supps.some((o) => o.id === x.id) ? s.supps.map((o) => (o.id === x.id ? x : o)) : [...s.supps, x] })),
+    removeSupp: (id) => mutate((s) => ({ ...s, supps: s.supps.filter((o) => o.id !== id) })),
+    takeSupp: (ds, id, n) => updateDay(ds, (d) => ({ ...d, sup: { ...d.sup, [id]: n } })),
     tuneTargets: ({ tdee, adj }) => mutate((s) => {
       if (!s.profile) return s;
       const { tdee: old, tdeeAt, adj: _a, ...rest } = s.profile;
