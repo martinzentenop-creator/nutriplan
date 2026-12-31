@@ -176,10 +176,10 @@ describe('agregar más rápido', () => {
     expect(lastMeal(log, 'desayuno', '2027-01-10')).toBeNull();
   });
   it('muestra la cantidad en unidades cuando calza', () => {
-    expect(amountLabel(400, ['vaso', 'vasos', 200])).toBe('2 vasos');
-    expect(amountLabel(100, ['vaso', 'vasos', 200])).toBe('0,5 vaso');
-    expect(amountLabel(130, ['vaso', 'vasos', 200])).toBe('130 g');
-    expect(amountLabel(130)).toBe('130 g');
+    expect(amountLabel({ n: 'Avena', g: 400 }, ['vaso', 'vasos', 200])).toBe('2 vasos');
+    expect(amountLabel({ n: 'Avena', g: 100 }, ['vaso', 'vasos', 200])).toBe('0,5 vaso');
+    expect(amountLabel({ n: 'Avena', g: 130 }, ['vaso', 'vasos', 200])).toBe('130 g');
+    expect(amountLabel({ n: 'Arroz', g: 130 })).toBe('130 g');
   });
   it('reconstruye el alimento de un registro', () => {
     const f = foodOfEntry(entryOf(FOODS.huevo, 50));

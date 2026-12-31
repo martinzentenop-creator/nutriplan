@@ -17,6 +17,7 @@ export const MARKET: MarketFood[] = (rows as Row[]).map(([brand, name, cat, k, p
   id: `ref:${slug(brand)}-${slug(name)}`,
   n: `${name} (${brand})`,
   k, p, c, f,
+  ...(cat === 'beverages' ? { ml: true } : {}),
   ...(tags.length ? { tags: tags as Avoid[] } : {}),
   ...(u ? { u } : {}),
   source: 'ref' as const,

@@ -8,6 +8,7 @@ import { coachContext } from '@/domain/coach';
 import { today } from '@/domain/dates';
 import { exerciseBurned, exercisePct } from '@/domain/exercise';
 import { mealAt, uid } from '@/domain/nutrition';
+import { isLiquid, measure } from '@/domain/liquids';
 import { MEAL_LABEL } from '@/domain/types';
 import { FoodPic } from '@/ui/FoodPic';
 import { Body, Btn, Chip, ErrorText, Field, IconBtn, Muted, SheetHeader, useStyles } from '@/ui/kit';
@@ -74,7 +75,7 @@ export default function Coach() {
                   <Body>{m.text}</Body>
                   {m.items?.length ? (
                     <View style={{ marginTop: 10 }}>
-                      {m.items.map((x, j) => <View key={j} style={[s.kv, { alignItems: 'center', gap: 10 }]}><FoodPic food={{ n: x.n }} size={32} /><View style={{ flex: 1 }}><Body>{x.n}</Body><Muted>{Math.round(x.g)} g</Muted></View><Body bold>{Math.round(x.k)}</Body></View>)}
+                      {m.items.map((x, j) => <View key={j} style={[s.kv, { alignItems: 'center', gap: 10 }]}><FoodPic food={{ n: x.n }} size={32} /><View style={{ flex: 1 }}><Body>{x.n}</Body><Muted>{measure(Math.round(x.g), isLiquid(x))}</Muted></View><Body bold>{Math.round(x.k)}</Body></View>)}
                       <Btn title={m.added ? 'Agregado · Deshacer' : `Agregar a ${MEAL_LABEL[meal]} · ${Math.round(m.items.reduce((a, x) => a + x.k, 0))} kcal`} variant={m.added ? 'ghost' : 'solid'} onPress={() => toggle(i, m.items!)} />
                     </View>
                   ) : null}

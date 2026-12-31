@@ -40,7 +40,7 @@ export interface Targets {
   water: number;
 }
 
-/** Valores por 100 g. `u` = [singular, plural, gramos por porción] */
+/** Valores por 100 g, o por 100 ml si es líquido. `u` = [singular, plural, g o ml por porción] */
 export interface Food {
   id: string;
   n: string;
@@ -51,6 +51,8 @@ export interface Food {
   /** Fibra; ausente si no se conoce */
   fi?: number;
   u?: [string, string, number];
+  /** Se sabe si es líquido (true) o no (false); si falta, se decide por el nombre (ver liquids.ts) */
+  ml?: boolean;
   /** Origen externo: Open Food Facts o alimento creado a mano */
   source?: 'off' | 'custom' | 'ref';
   /** Alérgenos declarados (productos de supermercado) */
@@ -63,6 +65,7 @@ export interface Entry {
   id: string;
   fid: string;
   n: string;
+  /** Gramos, o ml si es líquido */
   g: number;
   k: number;
   p: number;
@@ -71,6 +74,8 @@ export interface Entry {
   /** Fibra (g); ausente si no se conoce */
   fi?: number;
   ai?: 1;
+  /** Igual que en Food */
+  ml?: boolean;
   /** Foto que tomaste de esta comida (enlace privado) */
   img?: string;
 }

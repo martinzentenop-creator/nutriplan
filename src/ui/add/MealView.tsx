@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
+import { isLiquid, measure } from '@/domain/liquids';
 import { portionOf } from '@/domain/nutrition';
 import type { SavedMeal } from '@/domain/types';
 import { FoodPic } from '@/ui/FoodPic';
@@ -30,7 +31,7 @@ export function MealView({ meal, isNew, onSave, onAdd, onRemove, onBack }: { mea
       {items.map((e) => (
         <View key={e.id} style={[s.kv, { alignItems: 'center', gap: 12, minHeight: 56 }]}>
           <FoodPic food={{ id: e.fid, n: e.n, img: e.img }} size={36} />
-          <View style={{ flex: 1 }}><Body>{e.n}</Body><Muted>{e.g.toLocaleString('es')} g</Muted></View>
+          <View style={{ flex: 1 }}><Body>{e.n}</Body><Muted>{measure(e.g, isLiquid(e))}</Muted></View>
           <Body bold>{Math.round(e.k)}</Body>
         </View>
       ))}

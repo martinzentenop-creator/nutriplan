@@ -1,8 +1,8 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Platform, View } from 'react-native';
+import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { choosePhotoSource, pickPhoto } from '@/data/photo';
+import { takePhoto } from '@/data/photo';
 import { useStore } from '@/data/store';
 import { cloudEnabled } from '@/data/supabase';
 import { dayLabel, today } from '@/domain/dates';
@@ -65,12 +65,10 @@ export default function AddFood() {
   const photo = async () => {
     setNotice(null);
     try {
-      // En web hay que abrir el selector en el mismo toque: Safari lo bloquea si antes se espera algo.
-      const source = Platform.OS === 'web' ? 'library' : await choosePhotoSource();
-      const shot = source && (await pickPhoto(source));
+      const shot = await takePhoto();
       if (shot) setView({ v: 'ai', src: { photo: shot } });
     } catch (e) {
-      setNotice(e instanceof Error && e.message === 'permission-denied' ? 'Falta permiso para usar la cámara o las fotos. Actívalo en los ajustes del teléfono.' : 'No pudimos abrir la foto. Intenta de nuevo.');
+      setNotice(e instanceof Error && e.message === 'permission-denied' ? 'Falta permiso para usar la cámara. Actívalo en los ajustes del teléfono.' : 'No pudimos abrir la cámara. Intenta de nuevo.');
     }
   };
 

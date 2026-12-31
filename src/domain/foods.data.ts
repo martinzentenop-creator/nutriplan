@@ -1,4 +1,4 @@
-// Datos nutricionales aproximados por 100 g. Reemplazar/complementar con una base verificada (USDA, BEDCA, Open Food Facts).
+// Datos nutricionales aproximados por 100 g (por 100 ml en los líquidos). Reemplazar/complementar con una base verificada (USDA, BEDCA, Open Food Facts).
 // Generado a partir del prototipo web. Formato: [id, nombre, kcal, proteína, carbos, grasa, porción?]
 import type { Food } from './types';
 
@@ -44,7 +44,7 @@ const RAW: Raw[] = [
   ["requeson", "Requesón / cottage", 98, 11, 3.4, 4.3],
   ["whey", "Proteína whey (polvo)", 400, 80, 8, 6, ["scoop", "scoops", 30]],
   ["palta", "Palta / aguacate", 160, 2, 8.5, 14.7, ["media palta", "medias paltas", 70]],
-  ["aceite", "Aceite de oliva", 884, 0, 0, 100, ["cucharada", "cucharadas", 14]],
+  ["aceite", "Aceite de oliva", 813, 0, 0, 92, ["cucharada", "cucharadas", 15]],
   ["mantmani", "Mantequilla de maní", 588, 25, 20, 50, ["cucharada", "cucharadas", 16]],
   ["almendras", "Almendras", 579, 21, 22, 50, ["puñado", "puñados", 28]],
   ["mani", "Maní", 567, 26, 16, 49, ["puñado", "puñados", 28]],

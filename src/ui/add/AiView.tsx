@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { aiErrorText, estimateMeal, estimatePhoto, NEEDS_LOGIN, type AiItem } from '@/data/ai';
 import { savePhoto, type Photo } from '@/data/photo';
+import { isLiquid, measure } from '@/domain/liquids';
 import { uid } from '@/domain/nutrition';
 import type { Entry } from '@/domain/types';
 import { FoodPic } from '@/ui/FoodPic';
@@ -60,7 +61,7 @@ export function AiView({ src, signedOut, onAdd, onBack, onLogin }: { src: AiSour
             <Pressable key={i} accessibilityRole="checkbox" aria-checked={x.on} onPress={() => toggle(i)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: t.card, borderRadius: 14, padding: 12, minHeight: 60, marginBottom: 6, opacity: x.on ? 1 : 0.45 }}>
               <View style={{ width: 26, height: 26, borderRadius: 8, borderWidth: 2, borderColor: x.on ? t.green : t.muted, backgroundColor: x.on ? t.green : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{x.on ? <Icon name="check" color={t.onGreen} size={18} strokeWidth={2.6} /> : null}</View>
               {src.photo ? null : <FoodPic food={{ n: x.n }} />}
-              <View style={{ flex: 1 }}><Body>{x.n}</Body><Muted>{Math.round(x.g)} g</Muted></View>
+              <View style={{ flex: 1 }}><Body>{x.n}</Body><Muted>{measure(Math.round(x.g), isLiquid(x))}</Muted></View>
               <Text style={{ color: t.ink, fontWeight: '700', fontSize: 16 }}>{Math.round(x.k)}</Text>
             </Pressable>
           ))}

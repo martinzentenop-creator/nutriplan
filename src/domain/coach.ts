@@ -1,5 +1,6 @@
 import { AVOID_LABELS } from './foods.data';
 import { GOALS } from './calc';
+import { isLiquid, measure } from './liquids';
 import { dayTotals } from './nutrition';
 import type { AppState, DayLog } from './types';
 import { MEALS, MEAL_LABEL } from './types';
@@ -14,6 +15,6 @@ export function coachContext(s: AppState, d: DayLog, credit: number, hour: numbe
     `Calorías: meta ${goal}, comió ${r(e.k)}, ${left(goal, e.k)}.`,
     `Proteína: meta ${t.prot} g, ${left(t.prot, e.p)} g. Carbohidratos: meta ${t.carb} g, ${left(t.carb, e.c)} g. Grasas: meta ${t.fat} g, ${left(t.fat, e.f)} g.`,
     'Los «quedan» ya descuentan todo lo que aparece abajo.',
-    ...MEALS.map((m) => `${MEAL_LABEL[m]}: ${d.meals[m].slice(0, 12).map((x) => `${x.n.slice(0, 50)} ${r(x.g)} g (${r(x.k)} kcal)`).join('; ') || 'nada anotado'}`),
+    ...MEALS.map((m) => `${MEAL_LABEL[m]}: ${d.meals[m].slice(0, 12).map((x) => `${x.n.slice(0, 50)} ${measure(r(x.g), isLiquid(x))} (${r(x.k)} kcal)`).join('; ') || 'nada anotado'}`),
   ].join('\n').slice(0, 4000);
 }

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pressable, Share, Text, View } from 'react-native';
 import { parseD, today } from '@/domain/dates';
 import { buildMeal, pickSuggestions, shoppingList, weekDate, type BuiltMeal } from '@/domain/menu';
+import { isLiquid, measure } from '@/domain/liquids';
 import { approxPortion } from '@/domain/nutrition';
 import { RECIPES } from '@/domain/recipes.data';
 import { MEALS, MEAL_LABEL, type MealKey } from '@/domain/types';
@@ -12,14 +13,15 @@ import { Body, Card, H1, H2, IconBtn, LinkBtn, Muted, Row, Screen, Seg, useStyle
 
 type Picks = Record<MealKey, number[]>;
 const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
-const fmtG = (g: number) => (g >= 1000 ? `${(g / 1000).toLocaleString('es', { maximumFractionDigits: 1 })} kg` : `${g.toLocaleString('es')} g`);
+const fmt = (x: { n: string; g: number }) => measure(x.g, isLiquid(x), true);
+const portion = (x: { fid: string; n: string; g: number }) => (isLiquid(x) ? '' : approxPortion(x.fid, x.g).replace('≈ ', '')) || fmt(x);
 
 /** Ingredientes con su cantidad y, debajo, la preparación. */
 function Recipe({ meal }: { meal: BuiltMeal }) {
   const { s } = useStyles();
   return (
     <View style={{ paddingHorizontal: 12, paddingBottom: 12 }}>
-      {meal.items.map((e) => <View key={e.fid} style={[s.kv, { alignItems: 'center', gap: 10 }]}><FoodPic food={{ id: e.fid, n: e.n }} size={32} /><View style={{ flex: 1 }}><Body>{e.n}</Body></View><Muted>{approxPortion(e.fid, e.g).replace('≈ ', '') || fmtG(e.g)}</Muted></View>)}
+      {meal.items.map((e) => <View key={e.fid} style={[s.kv, { alignItems: 'center', gap: 10 }]}><FoodPic food={{ id: e.fid, n: e.n }} size={32} /><View style={{ flex: 1 }}><Body>{e.n}</Body></View><Muted>{portion(e)}</Muted></View>)}
       {(RECIPES[meal.name] ?? []).map((x, i, all) => (
         <View key={x} style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>{all.length > 1 ? <Body bold>{i + 1}</Body> : null}<View style={{ flex: 1 }}><Body>{x}</Body></View></View>
       ))}
@@ -87,7 +89,7 @@ export default function Plan() {
 
   const week = state.week;
   const shop = useMemo(() => (mode === 'shop' && week ? shoppingList(week, kcal) : []), [mode, week, kcal]);
-  const share = () => Share.share({ message: shop.map((c) => `${c.cat.toUpperCase()}\n${c.items.map((i) => `- ${i.n}: ${fmtG(i.g)}`).join('\n')}`).join('\n\n') }).catch(() => {});
+  const share = () => Share.share({ message: shop.map((c) => `${c.cat.toUpperCase()}\n${c.items.map((i) => `- ${i.n}: ${fmt(i)}`).join('\n')}`).join('\n\n') }).catch(() => {});
 
   return (
     <Screen>
@@ -131,7 +133,7 @@ export default function Plan() {
                   <Pressable key={i.fid} accessibilityRole="checkbox" aria-checked={on} onPress={() => toggleChecked(i.fid, !on)} style={[s.kv, { alignItems: 'center', minHeight: 44, opacity: on ? 0.45 : 1 }]}>
                     <View style={{ width: 22, height: 22, borderRadius: 7, borderWidth: 2, borderColor: on ? t.green : t.muted, backgroundColor: on ? t.green : 'transparent', marginRight: 12, alignItems: 'center', justifyContent: 'center' }}>{on ? <Icon name="check" size={16} color={t.onGreen} strokeWidth={2.6} /> : null}</View>
                     <Text style={[s.text, { flex: 1, textDecorationLine: on ? 'line-through' : 'none' }]}>{i.n}</Text>
-                    <Muted>{fmtG(i.g)}</Muted>
+                    <Muted>{fmt(i)}</Muted>
                   </Pressable>
                 );
               })}

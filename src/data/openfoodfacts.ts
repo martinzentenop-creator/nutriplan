@@ -1,10 +1,11 @@
+import { liquidName } from '@/domain/liquids';
 import type { Avoid, Food } from '@/domain/types';
 
 const BASE = 'https://world.openfoodfacts.org';
 /** País cuyo catálogo se muestra en la pestaña Supermercado (etiqueta de Open Food Facts). */
 export const COUNTRY = process.env.EXPO_PUBLIC_OFF_COUNTRY ?? 'chile';
 export const PAGE_SIZE = 24;
-const FIELDS = 'code,product_name,product_name_es,brands,nutriments,allergens_tags,serving_quantity,image_front_small_url';
+const FIELDS = 'code,product_name,product_name_es,brands,nutriments,allergens_tags,serving_quantity,quantity,categories_tags,image_front_small_url';
 // Open Food Facts pide identificar la app en el User-Agent. No incluyas datos personales.
 const HEADERS = { 'User-Agent': 'NutriPlan/0.1 (app de nutricion)' };
 
@@ -35,6 +36,9 @@ interface OffProduct {
   nutriments?: Record<string, number | string | undefined>;
   allergens_tags?: string[];
   serving_quantity?: number | string;
+  /** Contenido del envase tal como lo escribieron: "1 L", "350 ml", "80 g" */
+  quantity?: string;
+  categories_tags?: string[];
   image_front_small_url?: string;
 }
 
@@ -46,7 +50,20 @@ const ALLERGEN_MAP: Record<string, Avoid> = {
 const n = (v: unknown) => (typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN);
 const r1 = (x: number) => Math.round(x * 10) / 10;
 
-/** Convierte un producto de Open Food Facts a un `Food` (valores por 100 g). `null` si faltan datos. */
+const DRINKS = ['en:beverages', 'en:milks', 'en:waters', 'en:sodas', 'en:juices-and-nectars', 'en:dairy-drinks', 'en:plant-based-milk-alternatives'];
+/** Se venden por volumen, pero se comen: siguen en gramos. */
+const EATEN = /helad|ice.?cream|mayo|ketchup|mostaza|salsa|manjar|yogh?u?rt(?!.*(?:beb|líquid))/i;
+/** Siempre se venden listos para beber: si el envase dice gramos, está mal anotado (la leche, el café o el jugo sí pueden venir en polvo). */
+const READY = /^(?:aguas?|bebidas?|gaseosas?|coca|cola|pepsi|fanta|sprite|bilz|pap|kem|crush|cervezas?|n[eé]ctar|red ?bull)\b/i;
+/** ¿Es líquido? Primero lo que dice el envase (ml o g), después la categoría y el nombre. */
+function isLiquidProduct(p: OffProduct, name: string): boolean {
+  const q = (p.quantity ?? '').toLowerCase(), tags = p.categories_tags ?? [];
+  if (/\d\s*(?:ml|cc|cl|dl|l|lt|lts|litros?)\b/.test(q)) return !EATEN.test(name) || liquidName(name);
+  if (/\d\s*(?:g|gr|grs|gramos?|kg|kilos?)\b/.test(q)) return liquidName(name) && (READY.test(name) || tags.includes('en:sodas') || tags.includes('en:waters'));
+  return liquidName(name) || (!/polvo|powder|molido|instant|soluble|grano|c[aá]psula/i.test(name) && tags.some((c) => DRINKS.includes(c)));
+}
+
+/** Convierte un producto de Open Food Facts a un `Food` (valores por 100 g o 100 ml). `null` si faltan datos. */
 export function parseProduct(p: OffProduct): Food | null {
   const nu = p.nutriments ?? {};
   const k = n(nu['energy-kcal_100g']);
@@ -65,6 +82,7 @@ export function parseProduct(p: OffProduct): Food | null {
     n: brand && !name.toLowerCase().includes(brand.toLowerCase()) ? `${name} (${brand})` : name,
     k: r1(k), p: r1(prot), c: r1(carb), f: r1(fat),
     source: 'off',
+    ml: isLiquidProduct(p, name),
   };
   if (fiber >= 0 && fiber <= 60) food.fi = r1(fiber);
   if (tags.length) food.tags = tags;

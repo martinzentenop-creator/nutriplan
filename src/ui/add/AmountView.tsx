@@ -1,18 +1,19 @@
 import { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { AVOID_LABELS } from '@/domain/foods.data';
-import { foodConflicts } from '@/domain/nutrition';
+import { isLiquid } from '@/domain/liquids';
+import { defaultPortion, foodConflicts } from '@/domain/nutrition';
 import type { Avoid, Food } from '@/domain/types';
 import { FoodPic } from '@/ui/FoodPic';
 import { Btn, Field, IconBtn, LinkBtn, Muted, Seg, SheetHeader, useStyles } from '@/ui/kit';
 
 const show = (n: number) => String(Math.round(n * 10) / 10).replace('.', ',');
 
-/** Cantidad de un alimento, en unidades o gramos. Sirve para agregar y para editar lo ya registrado. */
+/** Cantidad de un alimento, en unidades o gramos; los líquidos, siempre en ml. Sirve para agregar y para editar lo ya registrado. */
 export function AmountView({ food, grams, avoid, action, onSave, onRemove, onBack }: { food: Food; grams?: number; avoid: Avoid[]; action: string; onSave: (g: number) => void; onRemove?: () => void; onBack: () => void }) {
   const { t, s } = useStyles();
-  const per = food.u?.[2] ?? 0;
-  const startG = grams ?? (per || 100);
+  const ml = isLiquid(food), portion = ml ? undefined : food.u, per = portion?.[2] ?? 0;
+  const startG = grams ?? defaultPortion(food).g;
   // Se abre en unidades solo si lo registrado calza con medias unidades (p. ej. 1,5 huevos).
   const [unit, setUnit] = useState<'u' | 'g'>(per && Math.abs((startG / per) * 2 - Math.round((startG / per) * 2)) < 0.01 ? 'u' : 'g');
   const [qty, setQty] = useState(show(unit === 'u' ? startG / per : startG));
@@ -21,6 +22,8 @@ export function AmountView({ food, grams, avoid, action, onSave, onRemove, onBac
   const ok = g > 0 && g <= 5000;
   const of = (v: number) => Math.round((v * g) / 100);
   const step = (dir: 1 | -1) => {
+    // Los ml avanzan de 50 en 50 (cucharadas: de 5 en 5) y quedan en números redondos.
+    if (ml) { const by = q + dir < 50 ? 5 : 50; return setQty(show(Math.max(5, dir > 0 ? (Math.floor(q / by) + 1) * by : (Math.ceil(q / by) - 1) * by))); }
     if (unit === 'g') return setQty(show(Math.max(5, q + dir * (q + dir * 10 < 20 ? 5 : 10))));
     setQty(show(dir > 0 ? (q < 1 ? 1 : q + 1) : q <= 1 ? 0.5 : q - 1));
   };
@@ -43,7 +46,7 @@ export function AmountView({ food, grams, avoid, action, onSave, onRemove, onBac
         <IconBtn name="plus" label="Más" tone="soft" onPress={() => step(1)} />
       </View>
       <View style={{ marginTop: 12 }}>
-        {food.u ? <Seg value={unit} options={[['u', `${food.u[1]} (${per} g)`], ['g', 'gramos']]} onChange={change} /> : <Muted style={{ textAlign: 'center' }}>gramos</Muted>}
+        {portion ? <Seg value={unit} options={[['u', `${portion[1]} (${per} g)`], ['g', 'gramos']]} onChange={change} /> : <Muted style={{ textAlign: 'center' }}>{ml ? 'ml' : 'gramos'}</Muted>}
       </View>
       {food.source === 'ref' ? <Muted style={{ marginTop: 14, textAlign: 'center' }}>Valores aproximados; revisa la etiqueta.</Muted> : null}
       <View style={{ marginTop: 14 }}><Btn title={action} onPress={() => onSave(g)} disabled={!ok} /></View>

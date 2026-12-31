@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Platform, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { aiErrorText, readLabel } from '@/data/ai';
-import { choosePhotoSource, pickPhoto } from '@/data/photo';
+import { takePhoto } from '@/data/photo';
 import { cloudEnabled } from '@/data/supabase';
+import { liquidName } from '@/domain/liquids';
 import { uid } from '@/domain/nutrition';
 import type { Food } from '@/domain/types';
-import { Btn, ErrorText, Field, Label, Muted, SheetHeader } from '@/ui/kit';
+import { Btn, ErrorText, Field, Label, Seg, SheetHeader } from '@/ui/kit';
 
 const FIELDS = [['k', 'Calorías (kcal)'], ['p', 'Proteína (g)'], ['c', 'Carbohidratos (g)'], ['f', 'Grasas (g)'], ['fi', 'Fibra (g)']] as const;
 
@@ -13,19 +14,20 @@ const FIELDS = [['k', 'Calorías (kcal)'], ['p', 'Proteína (g)'], ['c', 'Carboh
 export function CreateView({ name, onSave, onBack }: { name: string; onSave: (f: Food) => void; onBack: () => void }) {
   const [n, setN] = useState(name);
   const [v, setV] = useState({ k: '', p: '', c: '', f: '', fi: '' });
+  /** Se reconoce por el nombre o la etiqueta, y se puede cambiar */
+  const [picked, setPicked] = useState<boolean | null>(null);
+  const ml = picked ?? liquidName(n);
   const [err, setErr] = useState<string | null>(null);
   const [reading, setReading] = useState(false);
   const show = (x: number) => String(x).replace('.', ',');
   const scan = async () => {
     setErr(null);
     try {
-      // En web hay que abrir el selector en el mismo toque (Safari).
-      const from = Platform.OS === 'web' ? 'library' : await choosePhotoSource();
-      const shot = from && (await pickPhoto(from));
+      const shot = await takePhoto();
       if (!shot) return;
       setReading(true);
       const r = await readLabel(shot.base64);
-      if (r) { setV({ k: show(r.k), p: show(r.p), c: show(r.c), f: show(r.f), fi: show(r.fi) }); if (!n.trim() && r.n) setN(r.n); }
+      if (r) { setV({ k: show(r.k), p: show(r.p), c: show(r.c), f: show(r.f), fi: show(r.fi) }); if (r.ml) setPicked(true); if (!n.trim() && r.n) setN(r.n); }
       else setErr('No se lee la tabla nutricional. Prueba más cerca, derecha y con buena luz.');
     } catch (e) { setErr(aiErrorText(e, 'No se pudo leer la foto. Intenta de nuevo.')); }
     setReading(false);
@@ -35,8 +37,8 @@ export function CreateView({ name, onSave, onBack }: { name: string; onSave: (f:
     const [k, p, c, f, fi] = [v.k, v.p, v.c, v.f, v.fi].map(num);
     if (!n.trim()) return setErr('Escribe un nombre.');
     if (!v.k.trim()) return setErr('Escribe las calorías.');
-    if ([k, p, c, f, fi].some((x) => !Number.isFinite(x) || x < 0) || k > 900 || p + c + f > 100.5) return setErr('Revisa los valores: deben ser por cada 100 g.');
-    onSave({ id: `custom:${uid()}`, n: n.trim(), k, p, c, f, ...(v.fi.trim() ? { fi } : {}), source: 'custom' });
+    if ([k, p, c, f, fi].some((x) => !Number.isFinite(x) || x < 0) || k > 900 || p + c + f > 100.5) return setErr('Revisa los valores: deben ser por cada ' + (ml ? '100 ml.' : '100 g.'));
+    onSave({ id: `custom:${uid()}`, n: n.trim(), ml, k, p, c, f, ...(v.fi.trim() ? { fi } : {}), source: 'custom' });
   };
   return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 24 }}>
@@ -44,7 +46,8 @@ export function CreateView({ name, onSave, onBack }: { name: string; onSave: (f:
       <Label>Nombre</Label>
       <Field accessibilityLabel="Nombre" value={n} onChangeText={setN} maxLength={50} />
       {cloudEnabled ? <Btn title={reading ? 'Leyendo etiqueta…' : 'Leer etiqueta con una foto'} variant="ghost" onPress={scan} disabled={reading} /> : null}
-      <Muted style={{ marginTop: 20 }}>Valores por cada 100 g</Muted>
+      <Label>Valores por cada</Label>
+      <Seg value={ml ? 'ml' : 'g'} options={[['g', '100 g'], ['ml', '100 ml']]} onChange={(x) => setPicked(x === 'ml')} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 10 }}>
         {FIELDS.map(([key, label]) => (
           <View key={key} style={{ flexBasis: '45%', flexGrow: 1 }}><Label>{label}</Label><Field accessibilityLabel={label} value={v[key]} onChangeText={(x) => setV({ ...v, [key]: x })} keyboardType="decimal-pad" /></View>

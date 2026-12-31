@@ -1,3 +1,4 @@
+import { isLiquid, liquidName, measure } from '@/domain/liquids';
 import type { MealKey } from '@/domain/types';
 import { supabase } from './supabase';
 
@@ -23,7 +24,8 @@ export const aiErrorText = (e: unknown, fallback: string): string => {
   return fallback;
 };
 
-export interface AiItem { n: string; g: number; k: number; p: number; c: number; f: number; fi?: number }
+/** `g` son ml cuando `ml` es true (líquidos). */
+export interface AiItem { n: string; ml: boolean; g: number; k: number; p: number; c: number; f: number; fi?: number }
 
 /** Estima alimentos y macros a partir de un texto, usando la Edge Function `estimate-meal` (la clave de la API vive solo en el servidor). */
 export async function estimateMeal(text: string): Promise<AiItem[]> {
@@ -41,8 +43,8 @@ export async function estimatePhoto(base64: string, note?: string): Promise<AiIt
   return sanitize((data as { items?: unknown })?.items);
 }
 
-/** Valores por 100 g leídos de la foto de una etiqueta; null si no se lee una tabla nutricional. */
-export async function readLabel(base64: string): Promise<{ n: string; k: number; p: number; c: number; f: number; fi: number } | null> {
+/** Valores por 100 g (o 100 ml) leídos de la foto de una etiqueta; null si no se lee una tabla nutricional. */
+export async function readLabel(base64: string): Promise<{ n: string; ml: boolean; k: number; p: number; c: number; f: number; fi: number } | null> {
   if (!supabase) throw new Error('La IA requiere conectar Supabase.');
   const { data, error } = await supabase.functions.invoke('estimate-meal', { body: { mode: 'label', image: base64, mime: 'image/jpeg' } });
   if (error) throw asAiError(error);
@@ -53,7 +55,8 @@ export function parseLabel(raw: unknown) {
   const o = (raw ?? {}) as Record<string, unknown>;
   const [k, p, c, f, fi] = [o.k, o.p, o.c, o.f, o.fi].map((x) => Math.round(Number(x) * 10) / 10);
   if (o.ok !== true || ![k, p, c, f, fi].every((x) => Number.isFinite(x) && x >= 0) || k > 900 || p + c + f > 105) return null;
-  return { n: String(o.n ?? '').trim().slice(0, 50), k, p, c, f, fi };
+  const n = String(o.n ?? '').trim().slice(0, 50);
+  return { n, ml: o.ml === true || liquidName(n), k, p, c, f, fi };
 }
 
 export interface ChatTurn { role: 'user' | 'assistant'; text: string; items?: AiItem[]; /** Registros creados si la persona agregó la propuesta */ added?: { meal: MealKey; ids: string[] } }
@@ -67,7 +70,7 @@ supabase?.auth.onAuthStateChange((event) => { if (event === 'SIGNED_OUT') chat =
 /** Pregunta al asistente. Se envían las últimas vueltas de la conversación y un resumen del día (sin nombre ni correo). */
 export async function askCoach(turns: ChatTurn[], context: string): Promise<{ reply: string; items: AiItem[] }> {
   if (!supabase) throw new Error('La IA requiere conectar Supabase.');
-  const messages = turns.slice(-7).map(({ role, text, items, added }) => ({ role, text: items?.length ? `${text}\n(Propuse: ${items.map((i) => `${i.n} ${Math.round(i.g)} g`).join(', ')}.${added ? ' La persona ya la agregó a su día: los «quedan» de los datos de hoy YA la descuentan, así que responde con esos números tal cual.' : ' No la ha agregado.'})`.slice(0, 2500) : text }));
+  const messages = turns.slice(-7).map(({ role, text, items, added }) => ({ role, text: items?.length ? `${text}\n(Propuse: ${items.map((i) => `${i.n} ${measure(Math.round(i.g), isLiquid(i))}`).join(', ')}.${added ? ' La persona ya la agregó a su día: los «quedan» de los datos de hoy YA la descuentan, así que responde con esos números tal cual.' : ' No la ha agregado.'})`.slice(0, 2500) : text }));
   const { data, error } = await supabase.functions.invoke('estimate-meal', { body: { mode: 'coach', messages, context } });
   if (error) throw asAiError(error);
   const reply = String((data as { reply?: unknown })?.reply ?? '').trim();
@@ -79,6 +82,7 @@ export function sanitize(raw: unknown): AiItem[] {
   if (!Array.isArray(raw)) return [];
   return raw.slice(0, 12).map((x) => {
     const o = (x ?? {}) as Record<string, unknown>;
-    return { n: String(o.n ?? '').trim().slice(0, 90), g: Number(o.g), k: Number(o.k), p: Number(o.p), c: Number(o.c), f: Number(o.f), ...(typeof o.fi === 'number' && o.fi >= 0 && o.fi <= 100 ? { fi: o.fi } : {}) };
+    const n = String(o.n ?? '').trim().slice(0, 90);
+    return { n, ml: o.ml === true || liquidName(n), g: Number(o.g), k: Number(o.k), p: Number(o.p), c: Number(o.c), f: Number(o.f), ...(typeof o.fi === 'number' && o.fi >= 0 && o.fi <= 100 ? { fi: o.fi } : {}) };
   }).filter((x) => x.n && [x.g, x.k, x.p, x.c, x.f].every(Number.isFinite) && x.g > 0 && x.g <= 3000 && x.k >= 0 && x.k <= 4000 && x.p >= 0 && x.p <= 300 && x.c >= 0 && x.c <= 600 && x.f >= 0 && x.f <= 300);
 }

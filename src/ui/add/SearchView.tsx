@@ -137,7 +137,7 @@ export function SearchView(p: Props) {
           {p.canSave ? <View style={{ paddingVertical: 4 }}><LinkBtn title="Guardar lo de hoy como comida" onPress={p.onSaveMeal} /></View> : null}
           {p.recents.length ? <Title>Recientes</Title> : null}
           {p.recents.map((e) => (
-            <FoodRow key={e.id} food={{ id: e.fid, n: e.n, img: e.img ?? p.foodOf(e.fid)?.img }} detail={`${amountLabel(e.g, p.foodOf(e.fid)?.u)} · ${Math.round(e.k)} kcal`} on={p.isAdded(e.id)} onOpen={() => p.onOpenEntry(e)} onToggle={() => p.onToggleEntry(e)} />
+            <FoodRow key={e.id} food={{ id: e.fid, n: e.n, img: e.img ?? p.foodOf(e.fid)?.img }} detail={`${amountLabel(e, p.foodOf(e.fid)?.u)} · ${Math.round(e.k)} kcal`} on={p.isAdded(e.id)} onOpen={() => p.onOpenEntry(e)} onToggle={() => p.onToggleEntry(e)} />
           ))}
           <Title>Productos del supermercado</Title>
         </>

@@ -82,7 +82,7 @@ export default function Today() {
             {items.map((e, i) => (
               <Pressable key={e.id} accessibilityRole="button" accessibilityLabel={`Editar ${e.n}`} onPress={() => go(m, e.id)} style={[s.kv, { alignItems: 'center', gap: 12, minHeight: 60 }, i === 0 && { marginTop: 8 }]}>
                 <FoodPic food={{ id: e.fid, n: e.n, img: e.img ?? foodOf(e.fid)?.img }} />
-                <View style={{ flex: 1 }}><Body>{e.n}</Body><Muted>{amountLabel(e.g, foodOf(e.fid)?.u)}</Muted></View>
+                <View style={{ flex: 1 }}><Body>{e.n}</Body><Muted>{amountLabel(e, foodOf(e.fid)?.u)}</Muted></View>
                 <Body bold>{Math.round(e.k)}</Body>
               </Pressable>
             ))}

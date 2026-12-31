@@ -1,6 +1,7 @@
 import { ALLERGEN_TAGS, FOODS } from './foods.data';
 import type { Avoid, DayLog, Entry, Food, MealKey } from './types';
 import { shift } from './dates';
+import { isLiquid, measure } from './liquids';
 import { MEALS } from './types';
 
 export const r1 = (n: number) => Math.round(n * 10) / 10;
@@ -11,6 +12,7 @@ export function entryOf(food: Food, grams: number): Entry {
     id: uid(),
     fid: food.id,
     n: food.n,
+    ...(food.ml == null ? {} : { ml: food.ml }),
     g: r1(grams),
     k: r1((food.k * grams) / 100),
     p: r1((food.p * grams) / 100),
@@ -93,20 +95,24 @@ export function approxPortion(foodId: string, grams: number): string {
   return `≈ ${n.toLocaleString('es')} ${n === 1 ? u[0] : u[1]}`;
 }
 
-/** Cantidad que se agrega con un toque: una unidad si el alimento la tiene; si no, 100 g. */
-export const defaultPortion = (f: Pick<Food, 'u'>): { g: number; label: string } =>
-  f.u ? { g: f.u[2], label: `1 ${f.u[0]}` } : { g: 100, label: '100 g' };
+/** Cantidad que se agrega con un toque: una unidad si el alimento la tiene; si no, 100 g o un vaso de 200 ml. */
+export function defaultPortion(f: Pick<Food, 'n' | 'ml' | 'u'>): { g: number; label: string } {
+  const ml = isLiquid(f), g = f.u?.[2] ?? (ml ? 200 : 100);
+  return { g, label: f.u && !ml ? `1 ${f.u[0]}` : measure(g, ml) };
+}
 
-/** Cantidad legible: "2 vasos" si calza con medias unidades; si no, los gramos. */
-export function amountLabel(g: number, u?: Food['u']): string {
+/** Cantidad legible: los líquidos siempre en ml; lo demás, "2 huevos" si calza con medias unidades o, si no, los gramos. */
+export function amountLabel(e: Pick<Entry, 'n' | 'g' | 'ml'>, u?: Food['u']): string {
+  const g = e.g;
+  if (isLiquid(e)) return measure(g, true);
   const n = u ? Math.round((g / u[2]) * 2) / 2 : 0;
   if (u && n >= 0.5 && Math.abs(n * u[2] - g) < 0.06) return `${n.toLocaleString('es')} ${n <= 1 ? u[0] : u[1]}`;
-  return `${g.toLocaleString('es')} g`;
+  return measure(g, false);
 }
 
 /** Reconstruye el alimento (valores por 100 g) desde algo ya registrado, p. ej. lo que estimó la IA. */
 export const foodOfEntry = (e: Entry): Food => ({
-  id: e.fid, n: e.n, ...(e.img ? { img: e.img } : {}), k: (e.k / e.g) * 100, p: (e.p / e.g) * 100, c: (e.c / e.g) * 100, f: (e.f / e.g) * 100, ...(e.fi == null ? {} : { fi: (e.fi / e.g) * 100 }),
+  id: e.fid, n: e.n, ...(e.img ? { img: e.img } : {}), ...(e.ml == null ? {} : { ml: e.ml }), k: (e.k / e.g) * 100, p: (e.p / e.g) * 100, c: (e.c / e.g) * 100, f: (e.f / e.g) * 100, ...(e.fi == null ? {} : { fi: (e.fi / e.g) * 100 }),
 });
 
 /** Lo último que registraste, sin repetir: primero lo de esta comida y después lo de las demás. */
