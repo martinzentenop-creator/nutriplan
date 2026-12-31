@@ -15,6 +15,8 @@ export default function RootLayout() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="onboarding" options={{ gestureEnabled: false }} />
         <Stack.Screen name="add-food" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="exercise" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="coach" options={{ presentation: 'modal' }} />
         <Stack.Screen name="scan" options={{ presentation: 'modal' }} />
       </Stack>
     </StoreProvider>

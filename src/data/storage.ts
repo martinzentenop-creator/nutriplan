@@ -5,7 +5,7 @@ import type { AppState } from '@/domain/types';
 const KEY = 'nutriplan-state-v2';
 
 export const initialState = (): AppState => ({
-  profile: null, targets: null, log: {}, weights: [], custom: [], week: null, resetAt: 0, u: 0,
+  profile: null, targets: null, log: {}, weights: [], custom: [], week: null, meals: [], measures: [], fast: null, resetAt: 0, u: 0,
 });
 
 export async function loadState(): Promise<AppState> {

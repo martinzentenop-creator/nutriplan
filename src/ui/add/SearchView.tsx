@@ -4,7 +4,7 @@ import { MARKET_BRANDS, searchMarket } from '@/data/market';
 import { brandTag, browseOff, POPULAR_BRANDS, type OffPage } from '@/data/openfoodfacts';
 import { AVOID_LABELS } from '@/domain/foods.data';
 import { amountLabel, defaultPortion, foodConflicts, looksLikeMeal, searchFoods } from '@/domain/nutrition';
-import type { Avoid, Entry, Food } from '@/domain/types';
+import type { Avoid, Entry, Food, SavedMeal } from '@/domain/types';
 import { FoodPic } from '@/ui/FoodPic';
 import { Icon, type IconName } from '@/ui/icons';
 import { Body, Chip, Field, IconBtn, LinkBtn, Muted, useStyles } from '@/ui/kit';
@@ -20,6 +20,7 @@ interface Props {
   custom: Food[]; avoid: Avoid[];
   recents: Entry[]; foodOf: (fid: string) => Food | undefined;
   repeat: { title: string; items: Entry[] } | null;
+  meals: SavedMeal[]; canSave: boolean; onToggleMeal: (m: SavedMeal) => void; onOpenMeal: (m: SavedMeal) => void; onSaveMeal: () => void;
   isAdded: (key: string) => boolean;
   onToggleFood: (f: Food) => void; onToggleEntry: (e: Entry) => void; onRepeat: () => void;
   onOpenFood: (f: Food) => void; onOpenEntry: (e: Entry) => void;
@@ -131,6 +132,9 @@ export function SearchView(p: Props) {
               <View style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="repeat" color={t.greenDark} /></View>
             </Pressable>
           ) : null}
+          {p.meals.length || p.canSave ? <Title>Mis comidas</Title> : null}
+          {p.meals.map((m) => <FoodRow key={m.id} food={{ n: m.n, img: m.items.find((e) => e.img)?.img }} detail={`${Math.round(m.items.reduce((a, e) => a + e.k, 0))} kcal`} on={p.isAdded(m.id)} onOpen={() => p.onOpenMeal(m)} onToggle={() => p.onToggleMeal(m)} />)}
+          {p.canSave ? <View style={{ paddingVertical: 4 }}><LinkBtn title="Guardar lo de hoy como comida" onPress={p.onSaveMeal} /></View> : null}
           {p.recents.length ? <Title>Recientes</Title> : null}
           {p.recents.map((e) => (
             <FoodRow key={e.id} food={{ id: e.fid, n: e.n, img: e.img ?? p.foodOf(e.fid)?.img }} detail={`${amountLabel(e.g, p.foodOf(e.fid)?.u)} · ${Math.round(e.k)} kcal`} on={p.isAdded(e.id)} onOpen={() => p.onOpenEntry(e)} onToggle={() => p.onToggleEntry(e)} />

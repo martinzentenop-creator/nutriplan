@@ -193,7 +193,7 @@ describe('agregar más rápido', () => {
 
 describe('sincronización', () => {
   it('no pierde lo agregado mientras se sincronizaba ni lo que llegó de la cuenta', () => {
-    const base: AppState = { profile: null, targets: null, log: {}, weights: [], custom: [], week: null, resetAt: 0, u: 5 };
+    const base: AppState = { profile: null, targets: null, log: {}, weights: [], custom: [], week: null, meals: [], measures: [], fast: null, resetAt: 0, u: 5 };
     const d = (u: number, n: number): DayLog => ({ ...emptyDay(), water: n, u });
     const synced = { ...base, log: { '2026-12-29': d(10, 3), '2026-12-30': d(20, 1) } };   // salió con 1 vaso y trajo el día 29
     const now = { ...base, log: { '2026-12-30': d(30, 2) } };                              // mientras tanto se agregó otro vaso
@@ -213,6 +213,7 @@ describe('ilustraciones', () => {
     expect(pictureFor('Arroz con pollo')).toBe('cooked_rice');
     expect(pictureFor('Papas fritas')).toBe('french_fries');
     expect(pictureFor('Mantequilla de maní')).toBe('peanuts');
+    expect(pictureFor('Zapallo italiano')).toBe('cucumber');
     expect(pictureFor('Té verde')).toBe('teacup_without_handle');
     expect(pictureFor('algo rarísimo')).toBe(DEFAULT_PICTURE);
   });

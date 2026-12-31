@@ -16,6 +16,7 @@ export function entryOf(food: Food, grams: number): Entry {
     p: r1((food.p * grams) / 100),
     c: r1((food.c * grams) / 100),
     f: r1((food.f * grams) / 100),
+    ...(food.fi == null ? {} : { fi: r1((food.fi * grams) / 100) }),
   };
 }
 
@@ -35,6 +36,28 @@ export function dayTotals(d: DayLog | undefined): Macros {
   }
   return t;
 }
+
+/** Fibra del día, o null si se desconoce la de una parte importante de lo que comiste (más del 40 % de las calorías). */
+export function dayFiber(d: DayLog | undefined): number | null {
+  let k = 0, known = 0, fi = 0;
+  if (d) for (const m of MEALS) for (const e of d.meals[m] ?? []) { k += e.k; if (e.fi != null) { known += e.k; fi += e.fi; } }
+  return k > 0 && known / k >= 0.6 ? fi : null;
+}
+
+/** Una porción de una comida que rinde varias. */
+export const portionOf = (items: Entry[], portions: number): Entry[] => items.map((e) => ({
+  ...e, g: r1(e.g / portions), k: r1(e.k / portions), p: r1(e.p / portions), c: r1(e.c / portions), f: r1(e.f / portions), ...(e.fi == null ? {} : { fi: r1(e.fi / portions) }),
+}));
+
+/** Nombre corto para una comida a partir de sus alimentos: "Arroz, pollo y ensalada". */
+export function mealName(items: Entry[]): string {
+  const short = [...new Set(items.map((e) => e.n.replace(/\s*[(/].*$/, '').split(' ').slice(0, 2).join(' ').toLowerCase().replace(/ (de|con|en|y|sin|cocid[oa]s?|crud[oa]s?|enter[oa]s?)$/, '')))].slice(0, 3);
+  const s = short.length > 1 ? `${short.slice(0, -1).join(', ')} y ${short[short.length - 1]}` : short[0] ?? '';
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+/** Comida que toca según la hora. */
+export const mealAt = (hour: number): MealKey => (hour < 5 ? 'cena' : hour < 11 ? 'desayuno' : hour < 16 ? 'almuerzo' : hour < 19 ? 'merienda' : 'cena');
 
 export const dayHasFood = (d: DayLog | undefined) => !!d && MEALS.some((m) => (d.meals[m] ?? []).length > 0);
 
@@ -83,7 +106,7 @@ export function amountLabel(g: number, u?: Food['u']): string {
 
 /** Reconstruye el alimento (valores por 100 g) desde algo ya registrado, p. ej. lo que estimó la IA. */
 export const foodOfEntry = (e: Entry): Food => ({
-  id: e.fid, n: e.n, ...(e.img ? { img: e.img } : {}), k: (e.k / e.g) * 100, p: (e.p / e.g) * 100, c: (e.c / e.g) * 100, f: (e.f / e.g) * 100,
+  id: e.fid, n: e.n, ...(e.img ? { img: e.img } : {}), k: (e.k / e.g) * 100, p: (e.p / e.g) * 100, c: (e.c / e.g) * 100, f: (e.f / e.g) * 100, ...(e.fi == null ? {} : { fi: (e.fi / e.g) * 100 }),
 });
 
 /** Lo último que registraste, sin repetir: primero lo de esta comida y después lo de las demás. */

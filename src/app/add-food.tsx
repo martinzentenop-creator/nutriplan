@@ -7,15 +7,16 @@ import { useStore } from '@/data/store';
 import { cloudEnabled } from '@/data/supabase';
 import { dayLabel, today } from '@/domain/dates';
 import { FOODS } from '@/domain/foods.data';
-import { defaultPortion, entryOf, foodOfEntry, lastMeal, recentEntries, uid } from '@/domain/nutrition';
-import { MEAL_LABEL, type Entry, type Food, type MealKey } from '@/domain/types';
+import { mealName, defaultPortion, entryOf, foodOfEntry, lastMeal, recentEntries, uid } from '@/domain/nutrition';
+import { MEAL_LABEL, type Entry, type Food, type MealKey, type SavedMeal } from '@/domain/types';
 import { AiView, type AiSource } from '@/ui/add/AiView';
 import { AmountView } from '@/ui/add/AmountView';
 import { CreateView } from '@/ui/add/CreateView';
+import { MealView } from '@/ui/add/MealView';
 import { SearchView } from '@/ui/add/SearchView';
 import { Btn, SheetHeader, useStyles } from '@/ui/kit';
 
-type View_ = { v: 'list' } | { v: 'amount'; food: Food; from?: Entry } | { v: 'create'; name: string } | { v: 'ai'; src: AiSource };
+type View_ = { v: 'list' } | { v: 'amount'; food: Food; from?: Entry } | { v: 'create'; name: string } | { v: 'ai'; src: AiSource } | { v: 'meal'; meal: SavedMeal; isNew: boolean };
 
 /** Lo que se conserva al cambiar la cantidad de un registro: su origen y su foto. */
 const extras = (e?: Entry): Partial<Entry> => ({ ...(e?.ai ? { ai: 1 as const } : {}), ...(e?.img ? { img: e.img } : {}) });
@@ -24,7 +25,7 @@ const extras = (e?: Entry): Partial<Entry> => ({ ...(e?.ai ? { ai: 1 as const } 
 export default function AddFood() {
   const router = useRouter();
   const p = useLocalSearchParams<{ meal: MealKey; date: string; edit?: string; foodId?: string; create?: string }>();
-  const { state, sync, day, addEntries, removeEntry, replaceEntry, addCustomFood } = useStore();
+  const { state, sync, day, addEntries, removeEntry, replaceEntry, addCustomFood, saveMeal, removeMeal } = useStore();
   const { s } = useStyles();
   const meal: MealKey = p.meal && p.meal in MEAL_LABEL ? p.meal : 'desayuno', date = p.date ?? today();
   const items = day(date).meals[meal];
@@ -39,25 +40,27 @@ export default function AddFood() {
   const [brand, setBrand] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   /** Lo agregado en esta visita: alimento (o reciente) → registro creado. Permite deshacer con el mismo botón. */
-  const [added, setAdded] = useState<Record<string, string>>({});
+  const [added, setAdded] = useState<Record<string, string[]>>({});
   // Se calculan una vez al abrir, para que la lista no salte mientras agregas.
   const [recents] = useState(() => recentEntries(state.log, meal));
   const [last] = useState(() => (items.length ? null : lastMeal(state.log, meal, date)));
 
   const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
   const list = () => setView({ v: 'list' });
-  const isAdded = (key: string) => items.some((e) => e.id === added[key]);
-  const news = items.filter((e) => Object.values(added).includes(e.id));
+  const isAdded = (key: string) => items.some((e) => added[key]?.includes(e.id));
+  const news = items.filter((e) => Object.values(added).flat().includes(e.id));
 
-  const add = (key: string, e: Entry) => { addEntries(date, meal, [e]); setAdded((a) => ({ ...a, [key]: e.id })); setNotice(null); };
+  const add = (key: string, ...es: Entry[]) => { addEntries(date, meal, es); setAdded((a) => ({ ...a, [key]: es.map((e) => e.id) })); setNotice(null); };
+  const undo = (key: string) => added[key].forEach((id) => removeEntry(date, meal, id));
   const remember = (f: Food) => { if (f.source === 'off' || f.source === 'ref') addCustomFood(f); };
   const toggleFood = (f: Food) => {
-    if (isAdded(f.id)) return removeEntry(date, meal, added[f.id]);
+    if (isAdded(f.id)) return undo(f.id);
     remember(f); add(f.id, entryOf(f, defaultPortion(f).g));
   };
-  const toggleEntry = (e: Entry) => (isAdded(e.id) ? removeEntry(date, meal, added[e.id]) : add(e.id, { ...e, id: uid() }));
-  const withPhoto = (e: Entry): Food => ({ ...(lookup(e.fid) ?? foodOfEntry(e)), ...(e.img ? { img: e.img } : {}) });
   const copy = (e: Entry): Entry => ({ ...e, id: uid() });
+  const toggleMeal = (m: SavedMeal) => (isAdded(m.id) ? undo(m.id) : add(m.id, ...m.items.map(copy)));
+  const toggleEntry = (e: Entry) => (isAdded(e.id) ? undo(e.id) : add(e.id, copy(e)));
+  const withPhoto = (e: Entry): Food => ({ ...(lookup(e.fid) ?? foodOfEntry(e)), ...(e.img ? { img: e.img } : {}) });
 
   const photo = async () => {
     setNotice(null);
@@ -94,6 +97,14 @@ export default function AddFood() {
     );
   } else if (view.v === 'create') {
     body = <CreateView name={view.name} onBack={list} onSave={(f) => { addCustomFood(f); setView({ v: 'amount', food: f }); }} />;
+  } else if (view.v === 'meal') {
+    const { meal: m, isNew } = view;
+    body = (
+      <MealView
+        meal={m} isNew={isNew} onBack={list} onSave={(x) => { saveMeal(x); list(); }}
+        onAdd={() => { if (!isAdded(m.id)) toggleMeal(m); list(); }} onRemove={() => { removeMeal(m.id); list(); }}
+      />
+    );
   } else if (view.v === 'ai') {
     body = <AiView src={view.src} signedOut={sync === 'signed-out'} onBack={list} onAdd={(e) => { addEntries(date, meal, e); close(); }} onLogin={() => router.dismissTo('/profile')} />;
   } else {
@@ -103,6 +114,9 @@ export default function AddFood() {
         <SearchView
           text={text} setText={setText} brand={brand} setBrand={setBrand} custom={state.custom} avoid={state.profile?.avoid ?? []} notice={notice} aiEnabled={cloudEnabled}
           recents={recents} foodOf={lookup} repeat={last && !news.length ? { title: `Repetir ${dayLabel(last.date).toLowerCase()}`, items: last.items } : null}
+          meals={state.meals} canSave={items.length > 1 && !state.meals.some((m) => m.n === mealName(items))}
+          onToggleMeal={toggleMeal} onOpenMeal={(m) => setView({ v: 'meal', meal: m, isNew: false })}
+          onSaveMeal={() => setView({ v: 'meal', meal: { id: `meal:${uid()}`, n: mealName(items), items: items.map(copy) }, isNew: true })}
           isAdded={isAdded} onToggleFood={toggleFood} onToggleEntry={toggleEntry}
           onRepeat={() => { addEntries(date, meal, last!.items.map(copy)); close(); }}
           onOpenFood={(f) => setView({ v: 'amount', food: f })}

@@ -1,12 +1,12 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
-import { GOALS, weeksToTarget } from '@/domain/calc';
+import { floorFor, GOALS, weeksToTarget } from '@/domain/calc';
 import type { StravaPct } from '@/domain/strava';
 import { cloudEnabled, supabase } from '@/data/supabase';
 import { useStore } from '@/data/store';
 import { stravaActions, useStrava } from '@/data/strava';
-import { Body, Btn, Card, ErrorText, Field, H1, H2, Label, LinkBtn, Muted, Row, Screen, Seg } from '@/ui/kit';
+import { Body, Btn, Card, ErrorText, Field, H1, H2, IconBtn, Label, LinkBtn, Muted, Row, Screen, Seg } from '@/ui/kit';
 
 const SYNC_TEXT = { off: '', syncing: 'Sincronizando…', ok: 'Tus datos están guardados.', error: 'No pudimos sincronizar. Tus datos siguen en este teléfono.' } as const;
 
@@ -25,10 +25,12 @@ const authMessage = (e: { code?: string; name?: string }) =>
 
 export default function Profile() {
   const router = useRouter();
-  const { state, sync, resetAll, syncNow } = useStore();
+  const { state, sync, resetAll, syncNow, tuneTargets, setFast } = useStore();
   const p = state.profile!, t = state.targets!, weeks = weeksToTarget(p, t);
   const [arm, setArm] = useState(false);
   const [email, setEmail] = useState(''); const [pass, setPass] = useState(''); const [err, setErr] = useState<string | null>(null); const [info, setInfo] = useState<string | null>(null);
+
+  const bump = (n: number) => tuneTargets({ tdee: p.tdee, adj: (p.adj ?? 0) + n });
 
   const auth = async (mode: 'in' | 'up') => {
     if (!supabase) return;
@@ -46,10 +48,23 @@ export default function Profile() {
       <Card>
         <Row between><H2>{GOALS[p.goal].label}</H2><LinkBtn title="Editar" onPress={() => router.push({ pathname: '/onboarding', params: { edit: '1' } })} /></Row>
         <Muted>{p.weight.toLocaleString('es')} kg{p.target ? ` → ${p.target.toLocaleString('es')} kg` : ''}{weeks ? ` · unas ${weeks} semanas` : ''}</Muted>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 14 }}>
-          {[[t.kcal.toLocaleString('es'), 'kcal'], [`${t.prot} g`, 'Proteína'], [`${t.carb} g`, 'Carbos'], [`${t.fat} g`, 'Grasas']].map(([v, l]) => <View key={l}><Body bold>{v}</Body><Muted>{l}</Muted></View>)}
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 14 }}>
+          <IconBtn name="minus" label="Bajar la meta 50 kcal" tone="soft" disabled={t.kcal - 50 < floorFor(p.sex)} onPress={() => bump(-50)} />
+          <View style={{ flex: 1, alignItems: 'center' }}><H1>{t.kcal.toLocaleString('es')}</H1><Muted>kcal al día</Muted></View>
+          <IconBtn name="plus" label="Subir la meta 50 kcal" tone="soft" disabled={t.kcal + 50 > 6000} onPress={() => bump(50)} />
         </View>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 14 }}>
+          {[[`${t.prot} g`, 'Proteína'], [`${t.carb} g`, 'Carbos'], [`${t.fat} g`, 'Grasas']].map(([v, l]) => <View key={l}><Body bold>{v}</Body><Muted>{l}</Muted></View>)}
+        </View>
+        {p.adj || p.tdee ? <View style={{ marginTop: 14, alignItems: 'center' }}><LinkBtn title="Volver a la meta calculada" onPress={() => tuneTargets({})} /></View> : null}
       </Card>
+      {p.age >= 18 ? (
+        <Card>
+          <H2>Ayuno intermitente</H2>
+          <View style={{ marginTop: 10 }}><Seg value={String(state.fast?.h ?? 0)} options={[['0', 'No'], ['12', '12 h'], ['14', '14 h'], ['16', '16 h']]} onChange={(v) => setFast(+v ? { h: +v, start: state.fast?.start ?? null } : null)} /></View>
+          {state.fast ? <Muted style={{ marginTop: 10 }}>El reloj aparece en Hoy. Consulta antes a un profesional si estás embarazada, tienes diabetes o has tenido un trastorno alimentario.</Muted> : null}
+        </Card>
+      ) : null}
       {cloudEnabled ? (
         <Card>
           {sync === 'signed-out' ? (
@@ -82,15 +97,8 @@ export default function Profile() {
 
 function StravaCard() {
   const { state, busy, err } = useStrava();
-  if (!state.on) {
-    return (
-      <Card>
-        <Row between><H2>Strava</H2><LinkBtn title={busy ? 'Conectando…' : 'Conectar'} onPress={() => stravaActions.connect()} disabled={busy} /></Row>
-        <Muted>Suma a tu meta lo que quemas al entrenar.</Muted>
-        <ErrorText>{err}</ErrorText>
-      </Card>
-    );
-  }
+  // Strava exige una suscripción de pago para conectar apps nuevas: la tarjeta solo aparece si ya está conectada.
+  if (!state.on) return null;
   return (
     <Card>
       <Row between><H2>Strava</H2><LinkBtn title="Desconectar" onPress={() => stravaActions.disconnect()} disabled={busy} /></Row>

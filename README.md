@@ -4,6 +4,8 @@ App de nutrición (iOS, Android y web) que calcula calorías y macros según tu 
 
 **Stack:** Expo SDK 58 · React Native · Expo Router · TypeScript · Supabase (auth + Postgres + Edge Functions) · Open Food Facts.
 
+**Qué incluye:** registro por búsqueda, foto, código de barras, etiqueta o texto · asistente con IA · menús con receta, semana y compras · comidas propias por porciones · meta que se ajusta con tu peso real (`src/domain/adaptive.ts`) · ejercicio, agua, ayuno, medidas y fibra.
+
 ## Empezar
 
 ```bash
@@ -29,7 +31,7 @@ Resolución de conflictos: gana el cambio más reciente por día (`u`) y por per
 
 ### Registro con IA (opcional)
 
-`supabase/functions/estimate-meal` estima alimentos y macros desde texto con la API de Claude. La clave vive solo en el servidor:
+`supabase/functions/estimate-meal` reúne toda la IA: estima alimentos y macros desde texto o foto, lee tablas nutricionales (`mode: "label"`) y responde como asistente (`mode: "coach"`, con un resumen del día sin nombre ni correo). Usa la API de Claude. La clave vive solo en el servidor:
 
 ```bash
 supabase secrets set ANTHROPIC_API_KEY=...

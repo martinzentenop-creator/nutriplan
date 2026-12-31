@@ -29,15 +29,23 @@ export function refreshTargets<T extends { profile: Profile | null; targets: Tar
   return s.profile && s.targets ? { ...s, targets: { ...s.targets, water: glassesFor(s.profile.weight) } } : s;
 }
 
+/** Déficit o superávit según el objetivo y el ritmo. */
+export const goalFactor = (p: Pick<Profile, 'goal' | 'pace'>) => (p.goal === 'lose' ? LOSE_FACTOR[p.pace] : p.goal === 'gain' ? GAIN_FACTOR[p.pace] : 1);
+
+/** Mínimo de calorías al día que propone la app. */
+export const floorFor = (sex: Profile['sex']) => (sex === 'm' ? 1500 : 1200);
+
+/** Peso más bajo considerado saludable para una estatura (IMC 18,5). */
+export const minHealthyWeight = (heightCm: number) => Math.ceil(18.5 * (heightCm / 100) ** 2);
+
 /** Calorías y macros diarios (Mifflin-St Jeor × actividad, ajustado por objetivo). */
-export function calcTargets(p: Pick<Profile, 'sex' | 'age' | 'height' | 'weight' | 'activity' | 'goal' | 'pace'>): Targets {
+export function calcTargets(p: Pick<Profile, 'sex' | 'age' | 'height' | 'weight' | 'activity' | 'goal' | 'pace' | 'tdee' | 'adj'>): Targets {
   const bmr = 10 * p.weight + 6.25 * p.height - 5 * p.age + (p.sex === 'm' ? 5 : -161);
-  const tdee = bmr * ACTIVITY[p.activity].factor;
-  const factor = p.goal === 'lose' ? LOSE_FACTOR[p.pace] : p.goal === 'gain' ? GAIN_FACTOR[p.pace] : 1;
-  let kcal = tdee * factor;
+  const tdee = p.tdee ?? bmr * ACTIVITY[p.activity].factor;
+  let kcal = tdee * goalFactor(p) + (p.adj ?? 0);
   let floored = false;
-  const floor = p.sex === 'm' ? 1500 : 1200;
-  if (p.goal === 'lose' && kcal < floor) {
+  const floor = floorFor(p.sex);
+  if ((p.goal === 'lose' || p.adj || p.tdee) && kcal < floor) {
     kcal = floor;
     floored = true;
   }

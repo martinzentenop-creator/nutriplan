@@ -6,6 +6,7 @@ import { normText } from './nutrition';
  */
 const RULES: [string, string][] = [
   // Preparaciones y nombres compuestos
+  ['zapallos? italianos?', 'cucumber'],
   ['semillas? de (zapallo|girasol|maravilla)', 'sunflower'],
   ['papas? fritas?|papas? duquesa|chifles', 'french_fries'], ['arroz con leche|semola con leche|flan|leche asada|postre|gelatina', 'custard'],
   ['salsa de soya|vinagre|alino', 'jar'], ['salsa de tomate|pebre', 'tomato'], ['tortilla de (huevos?|papas?)|omelet\\w*', 'cooking'],

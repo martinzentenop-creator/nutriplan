@@ -3,6 +3,7 @@ import { Pressable, Share, Text, View } from 'react-native';
 import { parseD, today } from '@/domain/dates';
 import { buildMeal, pickSuggestions, shoppingList, weekDate, type BuiltMeal } from '@/domain/menu';
 import { approxPortion } from '@/domain/nutrition';
+import { RECIPES } from '@/domain/recipes.data';
 import { MEALS, MEAL_LABEL, type MealKey } from '@/domain/types';
 import { useStore } from '@/data/store';
 import { FoodPic } from '@/ui/FoodPic';
@@ -13,30 +14,57 @@ type Picks = Record<MealKey, number[]>;
 const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 const fmtG = (g: number) => (g >= 1000 ? `${(g / 1000).toLocaleString('es', { maximumFractionDigits: 1 })} kg` : `${g.toLocaleString('es')} g`);
 
-/** Una sugerencia: tocarla muestra los ingredientes; el botón la agrega a hoy (o la quita). */
+/** Ingredientes con su cantidad y, debajo, la preparación. */
+function Recipe({ meal }: { meal: BuiltMeal }) {
+  const { s } = useStyles();
+  return (
+    <View style={{ paddingHorizontal: 12, paddingBottom: 12 }}>
+      {meal.items.map((e) => <View key={e.fid} style={[s.kv, { alignItems: 'center', gap: 10 }]}><FoodPic food={{ id: e.fid, n: e.n }} size={32} /><View style={{ flex: 1 }}><Body>{e.n}</Body></View><Muted>{approxPortion(e.fid, e.g).replace('≈ ', '') || fmtG(e.g)}</Muted></View>)}
+      {(RECIPES[meal.name] ?? []).map((x, i, all) => (
+        <View key={x} style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>{all.length > 1 ? <Body bold>{i + 1}</Body> : null}<View style={{ flex: 1 }}><Body>{x}</Body></View></View>
+      ))}
+    </View>
+  );
+}
+
+/** Una comida de la semana: tocarla muestra la receta; la flecha la cambia por otra. */
+function WeekMeal({ label, meal, onSwap }: { label: string; meal: BuiltMeal; onSwap: () => void }) {
+  const [open, setOpen] = useState(false);
+  if (meal.empty) return <View style={{ marginTop: 8 }}><Muted>{label}</Muted><Body>{meal.name}</Body></View>;
+  return (
+    <View style={{ marginTop: 6 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: -8 }}>
+        <Pressable accessibilityRole="button" aria-expanded={open} onPress={() => setOpen(!open)} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56 }}>
+          <FoodPic food={{ n: meal.name }} />
+          <View style={{ flex: 1 }}><Muted>{label}</Muted><Body>{meal.name}</Body></View>
+        </Pressable>
+        <IconBtn name="repeat" label={`Cambiar ${meal.name}`} onPress={onSwap} />
+      </View>
+      {open ? <Recipe meal={meal} /> : null}
+    </View>
+  );
+}
+
+/** Una sugerencia: tocarla muestra la receta; el botón la agrega a hoy (o la quita). */
 function Suggestion({ meal, on, onToggle }: { meal: BuiltMeal; on: boolean; onToggle: () => void }) {
-  const { t, s } = useStyles();
+  const { t } = useStyles();
   const [open, setOpen] = useState(false);
   return (
     <View style={{ backgroundColor: t.card, borderRadius: 14, marginTop: 6 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', paddingRight: 8 }}>
-        <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, minHeight: 64 }}>
+        <Pressable accessibilityRole="button" aria-expanded={open} onPress={() => setOpen(!open)} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, minHeight: 64 }}>
           <FoodPic food={{ n: meal.name }} />
           <View style={{ flex: 1 }}><Body>{meal.name}</Body><Muted>{Math.round(meal.sum.k)} kcal</Muted></View>
         </Pressable>
         <IconBtn name={on ? 'check' : 'plus'} tone={on ? 'solid' : 'soft'} label={on ? `Quitar ${meal.name}` : `Agregar ${meal.name} a hoy`} onPress={onToggle} />
       </View>
-      {open ? (
-        <View style={{ paddingHorizontal: 12, paddingBottom: 8 }}>
-          {meal.items.map((e) => <View key={e.fid} style={[s.kv, { alignItems: 'center', gap: 10 }]}><FoodPic food={{ id: e.fid, n: e.n }} size={32} /><View style={{ flex: 1 }}><Body>{e.n}</Body></View><Muted>{approxPortion(e.fid, e.g).replace('≈ ', '') || fmtG(e.g)}</Muted></View>)}
-        </View>
-      ) : null}
+      {open ? <Recipe meal={meal} /> : null}
     </View>
   );
 }
 
 export default function Plan() {
-  const { state, day, addEntries, removeEntry, ensureWeek, newWeek, toggleChecked } = useStore();
+  const { state, day, addEntries, removeEntry, ensureWeek, newWeek, swapWeekMeal, toggleChecked } = useStore();
   const { s, t } = useStyles();
   const [mode, setMode] = useState<'day' | 'week' | 'shop'>('day');
   const profile = state.profile!, kcal = state.targets!.kcal, r = { diet: profile.diet, avoid: profile.avoid };
@@ -83,7 +111,7 @@ export default function Plan() {
             return (
               <Card key={date}>
                 <Row between><H2>{date === now ? 'Hoy' : cap(parseD(date).toLocaleDateString('es', { weekday: 'long', day: 'numeric' }))}</H2><Muted>{Math.round(meals.reduce((a, x) => a + x.sum.k, 0)).toLocaleString('es')} kcal</Muted></Row>
-                {meals.map((b, j) => <View key={MEALS[j]} style={{ marginTop: 8 }}><Muted>{MEAL_LABEL[MEALS[j]]}</Muted><Body>{b.name}</Body></View>)}
+                {meals.map((b, j) => <WeekMeal key={MEALS[j]} label={MEAL_LABEL[MEALS[j]]} meal={b} onSwap={() => swapWeekMeal(i, MEALS[j])} />)}
               </Card>
             );
           })}
@@ -100,7 +128,7 @@ export default function Plan() {
               {c.items.map((i) => {
                 const on = !!week.checked[i.fid];
                 return (
-                  <Pressable key={i.fid} accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={() => toggleChecked(i.fid, !on)} style={[s.kv, { alignItems: 'center', minHeight: 44, opacity: on ? 0.45 : 1 }]}>
+                  <Pressable key={i.fid} accessibilityRole="checkbox" aria-checked={on} onPress={() => toggleChecked(i.fid, !on)} style={[s.kv, { alignItems: 'center', minHeight: 44, opacity: on ? 0.45 : 1 }]}>
                     <View style={{ width: 22, height: 22, borderRadius: 7, borderWidth: 2, borderColor: on ? t.green : t.muted, backgroundColor: on ? t.green : 'transparent', marginRight: 12, alignItems: 'center', justifyContent: 'center' }}>{on ? <Icon name="check" size={16} color={t.onGreen} strokeWidth={2.6} /> : null}</View>
                     <Text style={[s.text, { flex: 1, textDecorationLine: on ? 'line-through' : 'none' }]}>{i.n}</Text>
                     <Muted>{fmtG(i.g)}</Muted>

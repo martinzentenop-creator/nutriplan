@@ -18,6 +18,12 @@ export interface Profile {
   target: number | null; // kg
   diet: Diet;
   avoid: Avoid[];
+  /** Gasto diario medido con tu peso y lo que comes (kcal). Reemplaza al estimado por fórmula. */
+  tdee?: number;
+  /** Día en que se ajustó la meta con el gasto medido */
+  tdeeAt?: string;
+  /** Ajuste manual de la meta (kcal, positivo o negativo) */
+  adj?: number;
 }
 
 export interface Targets {
@@ -42,6 +48,8 @@ export interface Food {
   p: number;
   c: number;
   f: number;
+  /** Fibra; ausente si no se conoce */
+  fi?: number;
   u?: [string, string, number];
   /** Origen externo: Open Food Facts o alimento creado a mano */
   source?: 'off' | 'custom' | 'ref';
@@ -60,14 +68,20 @@ export interface Entry {
   p: number;
   c: number;
   f: number;
+  /** Fibra (g); ausente si no se conoce */
+  fi?: number;
   ai?: 1;
   /** Foto que tomaste de esta comida (enlace privado) */
   img?: string;
 }
 
+/** Ejercicio anotado a mano. `k` = kcal gastadas por sobre estar en reposo. */
+export interface Exercise { id: string; t: string; min: number; k: number }
+
 export interface DayLog {
   meals: Record<MealKey, Entry[]>;
   water: number;
+  ex?: Exercise[];
   /** timestamp de última modificación (para sincronizar) */
   u: number;
 }
@@ -82,6 +96,16 @@ export interface WeekPlan {
 
 export interface WeightEntry { d: string; w: number }
 
+/** Medidas corporales en cm */
+export type MeasureKey = 'waist' | 'hip' | 'arm';
+export type MeasureEntry = { d: string } & Partial<Record<MeasureKey, number>>;
+
+/** Comida o receta propia: una porción lista para agregar */
+export interface SavedMeal { id: string; n: string; items: Entry[] }
+
+/** Ayuno: horas elegidas y, si hay uno en curso, cuándo empezó (ms) */
+export interface Fast { h: number; start: number | null }
+
 export interface AppState {
   profile: Profile | null;
   targets: Targets | null;
@@ -89,6 +113,9 @@ export interface AppState {
   weights: WeightEntry[];
   custom: Food[];
   week: WeekPlan | null;
+  meals: SavedMeal[];
+  measures: MeasureEntry[];
+  fast: Fast | null;
   resetAt: number;
   u: number;
 }

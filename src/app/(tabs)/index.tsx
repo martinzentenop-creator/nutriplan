@@ -8,7 +8,10 @@ import { FOODS } from '@/domain/foods.data';
 import { amountLabel, dayTotals } from '@/domain/nutrition';
 import { useStore } from '@/data/store';
 import { stravaActions, useStrava } from '@/data/strava';
+import { exerciseBurned, exerciseName, exercisePct } from '@/domain/exercise';
 import { actsOf, creditOn, sportLabel } from '@/domain/strava';
+import { cloudEnabled } from '@/data/supabase';
+import { FastCard } from '@/ui/FastCard';
 import { FoodPic } from '@/ui/FoodPic';
 import { Icon } from '@/ui/icons';
 import { Body, Card, H1, H2, IconBtn, Muted, MacroBar, Ring, Row, Screen, useStyles } from '@/ui/kit';
@@ -23,8 +26,10 @@ export default function Today() {
   const [date, setDate] = useState(today());
   const { state: strava, busy: stravaBusy } = useStrava();
   useEffect(() => { if (strava.on) stravaActions.ensure(date); }, [date, strava.on, strava.at]);
-  const credit = creditOn(strava, date), acts = actsOf(strava, date);
-  const T = state.targets!, d = day(date), tot = dayTotals(d), isToday = date === today();
+  const acts = actsOf(strava, date);
+  const T = state.targets!, P = state.profile!, d = day(date);
+  const exercise = Math.round(exerciseBurned(d) * exercisePct(P.activity, !!P.tdee)), credit = creditOn(strava, date) + exercise;
+  const tot = dayTotals(d), isToday = date === today();
   const go = (meal: MealKey, id?: string) => router.push({ pathname: '/add-food', params: { meal, date, ...(id ? { edit: id } : {}) } });
   const foodOf = (fid: string) => FOODS[fid] ?? state.custom.find((f) => f.id === fid);
   // Al completar la meta aparece un vaso más, por si sigues tomando.
@@ -35,6 +40,7 @@ export default function Today() {
       <Row between>
         <H1>{dayLabel(date)}</H1>
         <View style={{ flexDirection: 'row', marginRight: -10 }}>
+          {cloudEnabled && isToday ? <IconBtn name="sparkle" label="Asistente" tone="soft" onPress={() => router.push('/coach')} /> : null}
           <IconBtn name="back" label="Día anterior" onPress={() => setDate(shift(date, -1))} />
           <IconBtn name="next" label="Día siguiente" disabled={isToday} onPress={() => setDate(shift(date, 1))} />
         </View>
@@ -53,7 +59,7 @@ export default function Today() {
 
       {strava.on && (acts.length || stravaBusy) ? (
         <Card>
-          <Row between><H2>Ejercicio</H2><Muted>{credit ? `+${credit} kcal a tu meta` : stravaBusy ? 'Actualizando…' : ''}</Muted></Row>
+          <Row between><H2>Strava</H2><Muted>{credit > exercise ? `+${credit - exercise} kcal a tu meta` : stravaBusy ? 'Actualizando…' : ''}</Muted></Row>
           {acts.map((a) => (
             <View key={a.id} style={[s.kv, { alignItems: 'center' }]}>
               <View style={{ flex: 1 }}><Body>{a.n}</Body><Muted>{sportLabel(a.sp)} · {a.min} min{a.km >= 0.1 ? ` · ${a.km.toLocaleString('es')} km` : ''}</Muted></View>
@@ -70,13 +76,15 @@ export default function Today() {
           {Array.from({ length: glasses }, (_, i) => {
             const full = i < d.water, to = i + 1 === d.water ? i : i + 1;
             return (
-              <Pressable key={i} accessibilityRole="button" accessibilityState={{ selected: full }} accessibilityLabel={`Vaso ${i + 1} de ${GLASS_ML} ml`} onPress={() => addWater(date, to - d.water)} style={{ width: `${100 / 7}%`, padding: 3 }}>
+              <Pressable key={i} accessibilityRole="button" aria-selected={full} accessibilityLabel={`Vaso ${i + 1} de ${GLASS_ML} ml`} onPress={() => addWater(date, to - d.water)} style={{ width: `${100 / 7}%`, padding: 3 }}>
                 <View style={{ height: 38, borderRadius: 8, borderWidth: 2, borderColor: full ? t.water : t.line, backgroundColor: full ? t.water : 'transparent' }} />
               </Pressable>
             );
           })}
         </View>
       </Card>
+
+      {isToday && state.fast ? <FastCard /> : null}
 
       {MEALS.map((m) => {
         const items = d.meals[m], k = Math.round(items.reduce((a, e) => a + e.k, 0));
@@ -97,6 +105,20 @@ export default function Today() {
           </Card>
         );
       })}
+
+      <Card style={{ paddingVertical: 10 }}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Agregar ejercicio" onPress={() => router.push({ pathname: '/exercise', params: { date } })} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44 }}>
+          <View style={{ flex: 1 }}><H2>Ejercicio</H2></View>
+          {exercise ? <Muted style={{ marginRight: 12 }}>+{exercise} kcal a tu meta</Muted> : null}
+          <View style={[s.icon, { width: 40, height: 40, backgroundColor: t.greenLight }]}><Icon name="plus" color={t.greenDark} /></View>
+        </Pressable>
+        {(d.ex ?? []).map((x, i) => (
+          <Pressable key={x.id} accessibilityRole="button" accessibilityLabel={`Editar ${exerciseName(x.t)}`} onPress={() => router.push({ pathname: '/exercise', params: { date, edit: x.id } })} style={[s.kv, { alignItems: 'center', minHeight: 56 }, i === 0 && { marginTop: 8 }]}>
+            <View style={{ flex: 1 }}><Body>{exerciseName(x.t)}</Body><Muted>{x.min} min</Muted></View>
+            <Body bold>{x.k}</Body>
+          </Pressable>
+        ))}
+      </Card>
     </Screen>
   );
 }

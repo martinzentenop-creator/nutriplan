@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
-import { ACTIVITY, GLASS_ML, GOALS, PACE_LABEL, calcTargets, validateBasics, weeksToTarget } from '@/domain/calc';
+import { ACTIVITY, GLASS_ML, GOALS, PACE_LABEL, calcTargets, minHealthyWeight, validateBasics, weeksToTarget } from '@/domain/calc';
 import { AVOID_LABELS } from '@/domain/foods.data';
 import type { ActivityLevel, Avoid, Diet, Goal, Pace, Profile, Sex } from '@/domain/types';
 import { useStore } from '@/data/store';
@@ -36,6 +36,7 @@ export default function Onboarding() {
       if (e) return setErr(e);
     }
     if (step === 3 && d.goal !== 'maintain' && d.target !== '' && !(+d.target >= 35 && +d.target <= 250)) return setErr('El peso objetivo debe estar entre 35 y 250 kg.');
+    if (step === 3 && d.goal === 'lose' && d.target !== '' && +d.target < minHealthyWeight(+d.height)) return setErr(`Para tu estatura, lo saludable es desde ${minHealthyWeight(+d.height)} kg. Elige ese peso o uno mayor.`);
     if (step === 4) {
       finishOnboarding(toProfile(d));
       return router.replace('/');

@@ -128,7 +128,7 @@ export function Seg<T extends string>({ value, options, onChange }: { value: T; 
 export function Chip({ label, on, onPress }: { label: string; on?: boolean; onPress: () => void }) {
   const { t, s } = useStyles();
   return (
-    <Pressable accessibilityRole="button" accessibilityState={{ selected: !!on }} onPress={onPress} style={[s.chip, on && s.chipOn]}>
+    <Pressable accessibilityRole="button" aria-selected={!!on} onPress={onPress} style={[s.chip, on && s.chipOn]}>
       <Text style={{ color: on ? t.greenDark : t.ink, fontWeight: on ? '700' : '400' }}>{label}</Text>
     </Pressable>
   );
@@ -137,7 +137,7 @@ export function Chip({ label, on, onPress }: { label: string; on?: boolean; onPr
 export function Option({ title, desc, on, onPress }: { title: string; desc?: string; on: boolean; onPress: () => void }) {
   const { s } = useStyles();
   return (
-    <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress} style={[s.opt, on && s.optOn]}>
+    <Pressable accessibilityRole="button" aria-selected={on} onPress={onPress} style={[s.opt, on && s.optOn]}>
       <Body bold>{title}</Body>
       {desc ? <Muted>{desc}</Muted> : null}
     </Pressable>

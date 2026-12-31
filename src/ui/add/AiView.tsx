@@ -39,7 +39,7 @@ export function AiView({ src, signedOut, onAdd, onBack, onLogin }: { src: AiSour
   const add = async () => {
     setSaving(true);
     const img = src.photo ? await savePhoto(src.photo) : null;
-    onAdd(picked.map(({ n, g, k, p, c, f }) => ({ id: uid(), fid: `ai:${uid()}`, n, g, k, p, c, f, ai: 1 as const, ...(img ? { img } : {}) })));
+    onAdd(picked.map(({ on: _, ...x }) => ({ ...x, id: uid(), fid: `ai:${uid()}`, ai: 1 as const, ...(img ? { img } : {}) })));
   };
 
   return (
@@ -57,7 +57,7 @@ export function AiView({ src, signedOut, onAdd, onBack, onLogin }: { src: AiSour
       ) : (
         <View style={{ marginTop: 14 }}>
           {done.items.map((x, i) => (
-            <Pressable key={i} accessibilityRole="checkbox" accessibilityState={{ checked: x.on }} onPress={() => toggle(i)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: t.card, borderRadius: 14, padding: 12, minHeight: 60, marginBottom: 6, opacity: x.on ? 1 : 0.45 }}>
+            <Pressable key={i} accessibilityRole="checkbox" aria-checked={x.on} onPress={() => toggle(i)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: t.card, borderRadius: 14, padding: 12, minHeight: 60, marginBottom: 6, opacity: x.on ? 1 : 0.45 }}>
               <View style={{ width: 26, height: 26, borderRadius: 8, borderWidth: 2, borderColor: x.on ? t.green : t.muted, backgroundColor: x.on ? t.green : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{x.on ? <Icon name="check" color={t.onGreen} size={18} strokeWidth={2.6} /> : null}</View>
               {src.photo ? null : <FoodPic food={{ n: x.n }} />}
               <View style={{ flex: 1 }}><Body>{x.n}</Body><Muted>{Math.round(x.g)} g</Muted></View>

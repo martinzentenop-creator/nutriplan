@@ -166,8 +166,20 @@ const RAW: Raw[] = [
   ["arrozleche", "Arroz con leche", 130, 3.3, 22, 3, ["porción", "porciones", 150]],
 ];
 
+/** Fibra (g por 100 g) de los alimentos que la aportan; los demás tienen 0. */
+const FIBER: Record<string, number> = {
+  arroz: 0.4, arrozint: 1.8, pasta: 1.8, quinua: 2.8, avena: 10.6, panint: 7, panblanco: 2.7, tortilla: 6.3, granola: 7, papa: 1.8, camote: 3.3, yuca: 1.8, platano: 2.3, choclo: 2.4,
+  frijoles: 8, lentejas: 7.9, garbanzos: 7.6, tofu: 0.5, lechealm: 0.3, palta: 6.7, mantmani: 6, almendras: 12.5, mani: 8.5, nueces: 6.7, chia: 34.4, hummus: 6,
+  banana: 2.6, manzana: 2.4, naranja: 2.4, fresas: 2, mango: 1.6, papaya: 1.7, uvas: 0.9, pina: 1.4, sandia: 0.4, brocoli: 3.3, espinaca: 2.2, tomate: 1.2, lechuga: 1.3, zanahoria: 2.8, pepino: 0.5, ensalada: 1.5,
+  chocolate: 10.9, miel: 0.2, mermelada: 1.1, jugonaranja: 0.2, pizza: 2.3, hamburguesa: 1.5, papasfritas: 3.8, helado: 0.7, arepa: 3, empqueso: 1.3, emppino: 1.6, tamal: 2.5, ceviche: 0.6, lomosalt: 1.3, arrozpollo: 0.8, milanesa: 0.8, tacos: 3, quesadilla: 1.7,
+  guacamole: 5.5, frijolref: 5, platfrito: 2.5, noquis: 1.7, sopapollo: 0.7, marraqueta: 2.7, cornflakes: 3.3, galsoda: 2.8, galdulce: 1.5, barracereal: 4, chifles: 7.7, palomitas: 14.5, yogurfruta: 0.2,
+  arvejas: 5.5, habas: 5.4, edamame: 5.2, zapallo: 1.1, coliflor: 2.3, pimenton: 2.1, cebolla: 1.7, champi: 1, esparragos: 2.1, zucchini: 1, berenjena: 3, betarraga: 2, repollo: 2.5, vainitas: 3.2, acelga: 2.1,
+  kiwi: 3, pera: 3.1, durazno: 1.5, mandarina: 1.8, arandanos: 2.4, cerezas: 2.1, maracuya: 10.4, chirimoya: 3, melon: 0.9, datiles: 8, pasas: 4.5, pistachos: 10.6, caju: 3.3, girasol: 8.6, zapallosemi: 6, linaza: 27.3,
+  cuscus: 1.4, mote: 2.5, polenta: 1, pita: 2.2, tortharina: 3.5, galarroz: 4.2, lechesoya: 0.6, jugomanzana: 0.2, ketchup: 0.3, salsatomate: 1.5, salsasoya: 0.8, chocoleche: 3.4, nutella: 5.4, arrozleche: 0.3,
+};
+
 export const FOODS: Record<string, Food> = Object.fromEntries(
-  RAW.map(([id, n, k, p, c, f, u]) => [id, { id, n, k, p, c, f, ...(u ? { u } : {}) } as Food]),
+  RAW.map(([id, n, k, p, c, f, u]) => [id, { id, n, k, p, c, f, fi: FIBER[id] ?? 0, ...(u ? { u } : {}) } as Food]),
 );
 
 export const AVOID_LABELS = {
@@ -289,7 +301,8 @@ export const SHOPPING_CATEGORIES: Record<string, string[]> = {
     "yogurgriego",
     "quesofresco",
     "mozzarella",
-    "requeson"
+    "requeson",
+    "kefir"
   ],
   "Cereales, tubérculos y legumbres": [
     "arroz",
@@ -308,7 +321,12 @@ export const SHOPPING_CATEGORIES: Record<string, string[]> = {
     "camote",
     "yuca",
     "platano",
-    "choclo"
+    "choclo",
+    "marraqueta",
+    "pita",
+    "tortharina",
+    "palomitas",
+    "mote"
   ],
   "Frutas y verduras": [
     "palta",
@@ -327,7 +345,20 @@ export const SHOPPING_CATEGORIES: Record<string, string[]> = {
     "lechuga",
     "zanahoria",
     "pepino",
-    "ensalada"
+    "ensalada",
+    "zapallo",
+    "zucchini",
+    "cebolla",
+    "pimenton",
+    "champi",
+    "repollo",
+    "vainitas",
+    "arvejas",
+    "kiwi",
+    "pera",
+    "durazno",
+    "arandanos",
+    "salsatomate"
   ],
   "Grasas, frutos secos y otros": [
     "aceite",

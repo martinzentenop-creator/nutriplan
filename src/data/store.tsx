@@ -1,11 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { calcTargets, refreshTargets } from '@/domain/calc';
 import { today } from '@/domain/dates';
-import { restrictionsKey, generateWeek, weekDate } from '@/domain/menu';
+import { restrictionsKey, generateWeek, slotOptions, weekDate } from '@/domain/menu';
 import { emptyDay } from '@/domain/nutrition';
-import type { AppState, DayLog, Entry, Food, MealKey, Profile } from '@/domain/types';
+import type { AppState, DayLog, Entry, Exercise, Fast, Food, MealKey, MeasureEntry, Profile, SavedMeal } from '@/domain/types';
 import { mainPart, mergeRemote } from '@/domain/sync';
 import { cloudEnabled, supabase, syncWithCloud, wipeCloud } from './supabase';
+import { setChat } from './ai';
 import { initialState, loadState, saveState } from './storage';
 
 type SyncStatus = 'off' | 'signed-out' | 'syncing' | 'ok' | 'error';
@@ -20,10 +21,20 @@ interface Store {
   removeEntry: (ds: string, meal: MealKey, id: string) => void;
   replaceEntry: (ds: string, meal: MealKey, entry: Entry) => void;
   addWater: (ds: string, delta: number) => void;
+  /** Agrega el ejercicio o reemplaza el que tenga el mismo id. */
+  saveExercise: (ds: string, x: Exercise) => void;
+  removeExercise: (ds: string, id: string) => void;
   logWeight: (w: number) => void;
+  logMeasures: (m: Omit<MeasureEntry, 'd'>) => void;
+  setFast: (f: Fast | null) => void;
+  saveMeal: (m: SavedMeal) => void;
+  removeMeal: (id: string) => void;
+  /** Cambia la meta diaria: gasto medido y/o ajuste manual. */
+  tuneTargets: (t: Pick<Profile, 'tdee' | 'adj'>) => void;
   addCustomFood: (f: Food) => void;
   ensureWeek: () => void;
   newWeek: () => void;
+  swapWeekMeal: (day: number, meal: MealKey) => void;
   toggleChecked: (fid: string, v: boolean) => void;
   resetAll: () => Promise<void>;
   syncNow: () => Promise<void>;
@@ -96,12 +107,33 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     finishOnboarding: (p) => mutate((s) => {
       const td = today();
       const weights = [...s.weights.filter((w) => w.d !== td), { d: td, w: p.weight }];
-      return { ...s, profile: p, targets: calcTargets(p), week: null, weights };
+      // Lo ajustado a mano o medido se conserva mientras no cambien el objetivo, el ritmo ni la actividad.
+      const old = s.profile, keep = old && old.goal === p.goal && old.pace === p.pace && old.activity === p.activity;
+      const profile = keep ? { ...p, ...(old.tdee ? { tdee: old.tdee, tdeeAt: old.tdeeAt } : {}), ...(old.adj ? { adj: old.adj } : {}) } : p;
+      return { ...s, profile, targets: calcTargets(profile), week: null, weights };
     }),
     addEntries: (ds, meal, entries) => updateDay(ds, (d) => ({ ...d, meals: { ...d.meals, [meal]: [...d.meals[meal], ...entries] } })),
     removeEntry: (ds, meal, id) => updateDay(ds, (d) => ({ ...d, meals: { ...d.meals, [meal]: d.meals[meal].filter((e) => e.id !== id) } })),
     replaceEntry: (ds, meal, entry) => updateDay(ds, (d) => ({ ...d, meals: { ...d.meals, [meal]: d.meals[meal].map((e) => (e.id === entry.id ? entry : e)) } })),
     addWater: (ds, delta) => updateDay(ds, (d) => ({ ...d, water: Math.max(0, Math.min(30, d.water + delta)) })),
+    saveExercise: (ds, x) => updateDay(ds, (d) => {
+      const ex = d.ex ?? [];
+      return { ...d, ex: ex.some((e) => e.id === x.id) ? ex.map((e) => (e.id === x.id ? x : e)) : [...ex, x] };
+    }),
+    removeExercise: (ds, id) => updateDay(ds, (d) => ({ ...d, ex: (d.ex ?? []).filter((e) => e.id !== id) })),
+    logMeasures: (m) => mutate((s) => {
+      const td = today(), cur = s.measures.find((x) => x.d === td);
+      return { ...s, measures: [...s.measures.filter((x) => x.d !== td), { ...cur, ...m, d: td }] };
+    }),
+    setFast: (fast) => mutate((s) => ({ ...s, fast })),
+    saveMeal: (m) => mutate((s) => ({ ...s, meals: s.meals.some((x) => x.id === m.id) ? s.meals.map((x) => (x.id === m.id ? m : x)) : [m, ...s.meals] })),
+    removeMeal: (id) => mutate((s) => ({ ...s, meals: s.meals.filter((x) => x.id !== id) })),
+    tuneTargets: ({ tdee, adj }) => mutate((s) => {
+      if (!s.profile) return s;
+      const { tdee: old, tdeeAt, adj: _a, ...rest } = s.profile;
+      const profile: Profile = { ...rest, ...(tdee ? { tdee, tdeeAt: tdee === old ? tdeeAt : today() } : {}), ...(adj ? { adj } : {}) };
+      return { ...s, profile, targets: calcTargets(profile) };
+    }),
     logWeight: (w) => mutate((s) => {
       if (!s.profile) return s;
       const td = today();
@@ -117,9 +149,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (!s.week || s.week.diet !== s.profile.diet || s.week.av !== key || weekDate(s.week, 6) < today()) mutate((x) => ({ ...x, week: generateWeek(x.profile!) }));
     },
     newWeek: () => mutate((s) => (s.profile ? { ...s, week: generateWeek(s.profile) } : s)),
+    swapWeekMeal: (day, meal) => mutate((s) => {
+      if (!s.week || !s.profile) return s;
+      const options = slotOptions(meal, s.profile);
+      if (options.length < 2) return s;
+      const cur = s.week.days[day][meal], next = options[(options.indexOf(cur ?? -1) + 1) % options.length];
+      return { ...s, week: { ...s.week, days: s.week.days.map((d, i) => (i === day ? { ...d, [meal]: next } : d)) } };
+    }),
     toggleChecked: (fid, v) => mutate((s) => (s.week ? { ...s, week: { ...s.week, checked: { ...s.week.checked, [fid]: v } } } : s)),
     resetAll: async () => {
       try { await wipeCloud(); } catch {}
+      setChat([]);
       mutate(() => ({ ...initialState(), resetAt: Date.now() }));
     },
     syncNow,

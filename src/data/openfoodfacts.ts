@@ -59,12 +59,14 @@ export function parseProduct(p: OffProduct): Food | null {
   const brand = (p.brands ?? '').split(',')[0].trim();
   const tags = [...new Set((p.allergens_tags ?? []).map((t) => ALLERGEN_MAP[t]).filter((t): t is Avoid => !!t))];
   const serving = n(p.serving_quantity);
+  const fiber = n(nu['fiber_100g']);
   const food: Food = {
     id: `off:${p.code ?? name}`,
     n: brand && !name.toLowerCase().includes(brand.toLowerCase()) ? `${name} (${brand})` : name,
     k: r1(k), p: r1(prot), c: r1(carb), f: r1(fat),
     source: 'off',
   };
+  if (fiber >= 0 && fiber <= 60) food.fi = r1(fiber);
   if (tags.length) food.tags = tags;
   if (Number.isFinite(serving) && serving >= 5 && serving <= 1000) food.u = ['porción', 'porciones', Math.round(serving)];
   if (typeof p.image_front_small_url === 'string' && p.image_front_small_url.startsWith('https://')) food.img = p.image_front_small_url;
