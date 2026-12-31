@@ -123,3 +123,10 @@ Usan Web Push (iPhone con iOS 16.4 o superior y la app en la pantalla de inicio)
 `supabase/functions/remind`, que decide qué toca según la hora local y lo ya anotado (`due.ts`) y envía el aviso.
 Para montarlo en otro proyecto: cambia la dirección en `0005_reminders.sql` y `APP` en la función, aplica la migración, despliega `remind`
 sin verificación de JWT, y copia `select public_key from push_keys` en `EXPO_PUBLIC_VAPID_KEY`.
+
+## Widget del iPhone
+
+El widget vive en la app de Claude (no en este repositorio) y lee y escribe por `supabase/functions/widget`. Muestra un código de 6 letras
+que se escribe en Perfil → Widget del iPhone; desde ahí queda unido a la cuenta. Lo que se toca en el widget (agua, suplementos) queda en
+`widget_changes` y la app lo suma a lo suyo al abrirse. Para montarlo en otro proyecto: aplica `0006_widget.sql` y despliega `widget` sin
+verificación de JWT.

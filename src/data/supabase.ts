@@ -58,6 +58,7 @@ export async function wipeCloud(): Promise<void> {
   const uid = sess.session?.user.id;
   if (!uid) return;
   await supabase.from('day_logs').delete().eq('user_id', uid);
+  await supabase.rpc('take_widget_changes');
   const photos = supabase.storage.from('fotos');
   for (;;) {
     const { data } = await photos.list(uid, { limit: 100 });

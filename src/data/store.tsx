@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AppState as Phone } from 'react-native';
 import { calcTargets, refreshTargets } from '@/domain/calc';
 import { today } from '@/domain/dates';
 import { restrictionsKey, generateWeek, slotOptions, weekDate } from '@/domain/menu';
@@ -8,6 +9,7 @@ import { mainPart, mergeRemote } from '@/domain/sync';
 import { cloudEnabled, supabase, syncWithCloud, wipeCloud } from './supabase';
 import { setChat } from './ai';
 import { disablePush, refreshPush } from './push';
+import { applyWidgetChange, takeWidgetChanges } from './widget';
 import { initialState, loadState, saveState } from './storage';
 
 type SyncStatus = 'off' | 'signed-out' | 'syncing' | 'ok' | 'error';
@@ -59,7 +61,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const stateRef = useRef(state);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const syncNow = useCallback(async () => {
+  const runSync = useCallback(async (collect: boolean) => {
     if (!supabase) return;
     const { data } = await supabase.auth.getSession();
     if (!data.session) { setSync('signed-out'); return; }
@@ -67,13 +69,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     try {
       const synced = await syncWithCloud(stateRef.current);
       // Mientras se sincronizaba pudiste agregar algo: se fusiona con el estado actual en vez de reemplazarlo.
-      const merged = refreshTargets(mergeRemote(stateRef.current, mainPart(synced), synced.log));
-      stateRef.current = merged;
-      setState(merged);
-      saveState(merged);
+      const keep = (next: AppState) => { stateRef.current = next; setState(next); saveState(next); };
+      keep(refreshTargets(mergeRemote(stateRef.current, mainPart(synced), synced.log)));
+      const changes = collect ? await takeWidgetChanges() : [];
+      if (changes.length) {
+        const log = { ...stateRef.current.log };
+        for (const c of changes) log[c.day] = { ...applyWidgetChange(log[c.day] ?? emptyDay(), c), u: Date.now() };
+        keep({ ...stateRef.current, log });
+        await syncWithCloud(stateRef.current);
+      }
       setSync('ok');
     } catch { setSync('error'); }
   }, []);
+  const syncNow = useCallback(() => runSync(true), [runSync]);
 
   useEffect(() => {
     loadState().then((s) => { stateRef.current = s; setState(s); setReady(true); });
@@ -91,6 +99,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return () => data.subscription.unsubscribe();
   }, [ready, syncNow]);
 
+  useEffect(() => {
+    if (!cloudEnabled || !ready) return;
+    // Al volver a la app se trae lo tocado en el widget; al salir se sube lo que aún estaba en espera.
+    const sub = Phone.addEventListener('change', (s) => {
+      if (s === 'active') syncNow();
+      // Al salir solo se sube: si el teléfono cierra la app a la mitad, lo del widget sigue esperando en el servidor.
+      else if (timer.current) { clearTimeout(timer.current); timer.current = null; runSync(false); }
+    });
+    return () => sub.remove();
+  }, [ready, syncNow, runSync]);
+
   /** Aplica un cambio, marca la fecha de modificación, guarda local y programa la sincronización. */
   const mutate = useCallback((fn: (s: AppState) => AppState, touchMain = true) => {
     const next = fn(stateRef.current);
@@ -100,7 +119,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     saveState(stamped);
     if (cloudEnabled) {
       if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(() => { syncNow(); }, 1500);
+      timer.current = setTimeout(() => { timer.current = null; syncNow(); }, 1500);
     }
   }, [syncNow]);
 
