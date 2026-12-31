@@ -5,8 +5,10 @@ import { floorFor, GOALS, weeksToTarget } from '@/domain/calc';
 import type { StravaPct } from '@/domain/strava';
 import { cloudEnabled, supabase } from '@/data/supabase';
 import { useStore } from '@/data/store';
+import { disablePush } from '@/data/push';
 import { stravaActions, useStrava } from '@/data/strava';
 import { Body, Btn, Card, ErrorText, Field, H1, H2, IconBtn, Label, LinkBtn, Muted, Row, Screen, Seg } from '@/ui/kit';
+import { Reminders } from '@/ui/Reminders';
 
 const SYNC_TEXT = { off: '', syncing: 'Sincronizando…', ok: 'Tus datos están guardados.', error: 'No pudimos sincronizar. Tus datos siguen en este teléfono.' } as const;
 
@@ -79,13 +81,14 @@ export default function Profile() {
             </>
           ) : (
             <>
-              <Row between><H2>Tu cuenta</H2><LinkBtn title="Cerrar sesión" onPress={() => supabase?.auth.signOut()} /></Row>
+              <Row between><H2>Tu cuenta</H2><LinkBtn title="Cerrar sesión" onPress={async () => { await disablePush(); await supabase?.auth.signOut(); }} /></Row>
               <Muted>{SYNC_TEXT[sync]}</Muted>
               {sync === 'error' ? <LinkBtn title="Reintentar" onPress={syncNow} /> : null}
             </>
           )}
         </Card>
       ) : null}
+      {cloudEnabled ? <Reminders key={sync === 'signed-out' ? 'out' : 'in'} signedIn={sync !== 'signed-out'} fasting={!!state.fast} /> : null}
       {cloudEnabled ? <StravaCard /> : null}
       <View style={{ alignItems: 'center', marginTop: 18 }}>
         <LinkBtn title={arm ? '¿Seguro? Toca otra vez para borrar todo' : 'Borrar mis datos'} danger onPress={async () => { if (!arm) return setArm(true); setArm(false); await resetAll(); router.replace('/onboarding'); }} />

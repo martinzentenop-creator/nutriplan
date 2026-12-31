@@ -32,6 +32,7 @@ jobs:
           # Valores públicos: van dentro de la app y los datos están protegidos por las reglas (RLS) de Supabase.
           EXPO_PUBLIC_SUPABASE_URL: https://oubtfgcgmhjsankuyubx.supabase.co
           EXPO_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_lw6DNC6-1u-0AGP368LBMg_nkwAGGI6
+          EXPO_PUBLIC_VAPID_KEY: BHioE5N_FIvvxV-NjZSqo5src3LtDzS87ZaKN0oDZXsQC9jZl9yjoeyNjkuP6N61MlqOnYQW6PnZcW3I55F-4nE
       - uses: actions/upload-pages-artifact@v3
         with: { path: dist }
       - id: pages

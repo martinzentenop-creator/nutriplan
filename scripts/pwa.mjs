@@ -48,6 +48,12 @@ self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);
  if(r.method!=='GET'||u.origin!==location.origin||!u.pathname.startsWith(B))return;
  if(r.mode==='navigate'){e.respondWith(fetch(r).then(x=>{if(x.ok&&u.pathname===B){const y=x.clone();e.waitUntil(caches.open(C).then(c=>c.put(B,y)))}return x}).catch(()=>caches.match(B)));return}
  e.respondWith(caches.match(r).then(h=>h||fetch(r).then(x=>{if(x.ok){const y=x.clone();e.waitUntil(caches.open(C).then(c=>c.put(r,y)))}return x})))});
+self.addEventListener('push',e=>{let n={};try{n=e.data.json().notification||{}}catch{}
+ e.waitUntil(self.registration.showNotification(n.title||'NutriPlan',{body:n.body,tag:n.tag,lang:'es',icon:B+'icon-192.png',data:n.navigate||B}))});
+self.addEventListener('notificationclick',e=>{e.notification.close();const u=new URL(e.notification.data||B,location.origin).href;
+ e.waitUntil(clients.matchAll({type:'window',includeUncontrolled:true}).then(async w=>{const c=w.find(x=>new URL(x.url).pathname.startsWith(B));
+  if(c)try{await c.focus();if(await c.navigate(u))return}catch{}
+  return clients.openWindow(u)}))});
 `);
 writeFileSync(`${dist}/.nojekyll`, ''); // para que GitHub Pages publique la carpeta _expo
 if (!existsSync(`${dist}/_expo`)) throw new Error('Falta dist/_expo: ejecuta antes "expo export -p web"');

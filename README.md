@@ -4,7 +4,7 @@ App de nutrición (iOS, Android y web) que calcula calorías y macros según tu 
 
 **Stack:** Expo SDK 58 · React Native · Expo Router · TypeScript · Supabase (auth + Postgres + Edge Functions) · Open Food Facts.
 
-**Qué incluye:** registro por búsqueda, foto, código de barras, etiqueta o texto · asistente con IA · menús con receta, semana y compras · comidas propias por porciones · meta que se ajusta con tu peso real (`src/domain/adaptive.ts`) · ejercicio, agua, ayuno, medidas y fibra.
+**Qué incluye:** registro por búsqueda, foto, código de barras, etiqueta o texto · asistente con IA · menús con receta, semana y compras · comidas propias por porciones · meta que se ajusta con tu peso real (`src/domain/adaptive.ts`) · ejercicio, agua, ayuno, medidas y fibra · recordatorios por notificación.
 
 ## Empezar
 
@@ -84,7 +84,7 @@ Antes de publicar: cambia `ios.bundleIdentifier` / `android.package` en `app.jso
 - Base de alimentos verificada (USDA / BEDCA) en lugar de la lista escrita a mano; las etiquetas de alérgenos son aproximadas.
 - Probar en dispositivos reales (iOS y Android): hoy solo está verificada en la versión web y con pruebas unitarias.
 - Importar datos del prototipo web (hoy hay que empezar de cero).
-- Recetas con pasos, notificaciones de recordatorio, integración con Apple Salud / Google Health Connect.
+- Integración con Apple Salud / Google Health Connect.
 - Revisión de un nutricionista del motor de recomendaciones antes de un lanzamiento público.
 
 ## Generar el instalador para Android (APK)
@@ -116,3 +116,10 @@ Sin ella, la app se publica como web instalable (PWA): ícono propio, pantalla c
 - `.github/workflows/web.yml` la publica en GitHub Pages con cada cambio en la rama principal. Una sola vez: Settings → Pages → Source: "GitHub Actions".
   En el plan gratis de GitHub, Pages requiere que el repositorio sea público.
 - En el iPhone: abrir el enlace en Safari → Compartir → "Agregar a inicio".
+
+### Recordatorios
+
+Usan Web Push (iPhone con iOS 16.4 o superior y la app en la pantalla de inicio). Cada 5 minutos la base (`pg_cron`) llama a la función
+`supabase/functions/remind`, que decide qué toca según la hora local y lo ya anotado (`due.ts`) y envía el aviso.
+Para montarlo en otro proyecto: cambia la dirección en `0005_reminders.sql` y `APP` en la función, aplica la migración, despliega `remind`
+sin verificación de JWT, y copia `select public_key from push_keys` en `EXPO_PUBLIC_VAPID_KEY`.

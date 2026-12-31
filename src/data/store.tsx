@@ -7,6 +7,7 @@ import type { AppState, DayLog, Entry, Exercise, Fast, Food, MealKey, MeasureEnt
 import { mainPart, mergeRemote } from '@/domain/sync';
 import { cloudEnabled, supabase, syncWithCloud, wipeCloud } from './supabase';
 import { setChat } from './ai';
+import { disablePush, refreshPush } from './push';
 import { initialState, loadState, saveState } from './storage';
 
 type SyncStatus = 'off' | 'signed-out' | 'syncing' | 'ok' | 'error';
@@ -77,7 +78,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!supabase || !ready) return;
     // onAuthStateChange emite INITIAL_SESSION al suscribirse, lo que dispara la primera sincronización.
-    const { data } = supabase.auth.onAuthStateChange(() => { syncNow(); });
+    const { data } = supabase.auth.onAuthStateChange((event) => {
+      syncNow();
+      if (event === 'SIGNED_OUT') disablePush();
+      // Fuera de este aviso: Supabase no permite consultas mientras lo está entregando.
+      else if (event === 'INITIAL_SESSION') setTimeout(refreshPush, 0);
+    });
     return () => data.subscription.unsubscribe();
   }, [ready, syncNow]);
 
@@ -158,6 +164,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }),
     toggleChecked: (fid, v) => mutate((s) => (s.week ? { ...s, week: { ...s.week, checked: { ...s.week.checked, [fid]: v } } } : s)),
     resetAll: async () => {
+      await disablePush();
       try { await wipeCloud(); } catch {}
       setChat([]);
       mutate(() => ({ ...initialState(), resetAt: Date.now() }));
