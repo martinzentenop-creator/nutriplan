@@ -1,10 +1,12 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { ACTIVITY, GLASS_ML, GOALS, PACE_LABEL, calcTargets, minHealthyWeight, validateBasics, weeksToTarget } from '@/domain/calc';
 import { AVOID_LABELS } from '@/domain/foods.data';
 import type { ActivityLevel, Avoid, Diet, Goal, Pace, Profile, Sex } from '@/domain/types';
 import { useStore } from '@/data/store';
+import { cloudEnabled } from '@/data/supabase';
+import { AccountForm } from '@/ui/AccountForm';
 import { Body, Btn, Card, Chip, ErrorText, Field, H1, H2, KV, Label, LinkBtn, Muted, Option, Row, Screen, Seg, useStyles } from '@/ui/kit';
 import { installHint } from '@/ui/web';
 
@@ -20,12 +22,13 @@ const rateText = (r: number) => `${r > 0 ? '+' : '−'}${Math.abs(r).toLocaleStr
 
 export default function Onboarding() {
   const router = useRouter();
-  const { edit } = useLocalSearchParams<{ edit?: string }>();
-  const { state, finishOnboarding } = useStore();
+  const { edit, login: fromWidget } = useLocalSearchParams<{ edit?: string; login?: string }>();
+  const { state, sync, syncNow, finishOnboarding } = useStore();
   const { s, t } = useStyles();
   const editing = edit === '1' && !!state.profile;
   const [d, setD] = useState<Draft>(editing ? fromProfile(state.profile!) : blank);
   const [step, setStep] = useState(0);
+  const [login, setLogin] = useState(cloudEnabled && fromWidget === '1');
   const [err, setErr] = useState<string | null>(null);
   const [hint] = useState(installHint);
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => { setD((x) => ({ ...x, [k]: v })); setErr(null); };
@@ -43,6 +46,17 @@ export default function Onboarding() {
     }
     setStep(step + 1);
   };
+
+  // Ya tiene cuenta: entra y se trae su plan. Si la cuenta no tiene ninguno, sigue con las preguntas.
+  if (login && state.profile) return <Redirect href="/" />;
+  if (login && sync !== 'ok') return (
+    <Screen>
+      <H1>Entra con tu cuenta</H1>
+      {sync === 'syncing' ? <Muted style={{ marginTop: 12 }}>Cargando tus datos…</Muted> : null}
+      {sync === 'error' ? <><Body>No pudimos cargar tus datos. Revisa tu internet.</Body><Btn title="Reintentar" onPress={syncNow} /></> : null}
+      {sync === 'signed-out' ? <><AccountForm /><View style={{ alignItems: 'center', marginTop: 6 }}><LinkBtn title="No tengo cuenta" onPress={() => setLogin(false)} /></View></> : null}
+    </Screen>
+  );
 
   const dots = (
     <View style={{ flexDirection: 'row', gap: 6, marginVertical: 12 }}>
@@ -126,7 +140,7 @@ export default function Onboarding() {
       {body}
       <ErrorText>{err}</ErrorText>
       <Btn title={step === 4 ? (editing ? 'Guardar cambios' : 'Empezar') : step === 3 ? 'Ver mi plan' : 'Continuar'} onPress={next} />
-      <View style={{ alignItems: 'center', marginTop: 6 }}>{step > 0 ? <LinkBtn title="Atrás" onPress={() => { setErr(null); setStep(step - 1); }} /> : editing ? <LinkBtn title="Cancelar" onPress={() => router.back()} /> : null}</View>
+      <View style={{ alignItems: 'center', marginTop: 6 }}>{step > 0 ? <LinkBtn title="Atrás" onPress={() => { setErr(null); setStep(step - 1); }} /> : editing ? <LinkBtn title="Cancelar" onPress={() => router.back()} /> : cloudEnabled && sync === 'signed-out' ? <LinkBtn title="Ya tengo cuenta" onPress={() => setLogin(true)} /> : null}</View>
     </Screen>
   );
 }

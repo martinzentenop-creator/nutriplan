@@ -7,43 +7,20 @@ import { cloudEnabled, supabase } from '@/data/supabase';
 import { useStore } from '@/data/store';
 import { disablePush } from '@/data/push';
 import { stravaActions, useStrava } from '@/data/strava';
-import { Body, Btn, Card, ErrorText, Field, H1, H2, IconBtn, Label, LinkBtn, Muted, Row, Screen, Seg } from '@/ui/kit';
+import { Body, Card, ErrorText, H1, H2, IconBtn, LinkBtn, Muted, Row, Screen, Seg } from '@/ui/kit';
+import { AccountForm } from '@/ui/AccountForm';
 import { Reminders } from '@/ui/Reminders';
 import { WidgetCard } from '@/ui/WidgetCard';
 
 const SYNC_TEXT = { off: '', syncing: 'Sincronizando…', ok: 'Tus datos están guardados.', error: 'No pudimos sincronizar. Tus datos siguen en este teléfono.' } as const;
-
-const AUTH_ERRORS: Record<string, string> = {
-  invalid_credentials: 'Correo o contraseña incorrectos.',
-  email_not_confirmed: 'Falta confirmar tu cuenta: abre el enlace que te enviamos por correo.',
-  user_already_exists: 'Ya existe una cuenta con ese correo. Toca «Iniciar sesión».',
-  weak_password: 'Contraseña muy débil: usa al menos 6 caracteres.',
-  email_address_invalid: 'Ese correo no es válido.',
-  validation_failed: 'Revisa el correo y la contraseña.',
-  over_email_send_rate_limit: 'Se enviaron demasiados correos. Espera una hora e inténtalo de nuevo.',
-  over_request_rate_limit: 'Demasiados intentos. Espera unos minutos.',
-};
-const authMessage = (e: { code?: string; name?: string }) =>
-  (e.code && AUTH_ERRORS[e.code]) || (e.name === 'AuthRetryableFetchError' ? 'Sin conexión. Revisa tu internet e inténtalo de nuevo.' : 'No pudimos completar la operación. Inténtalo de nuevo.');
 
 export default function Profile() {
   const router = useRouter();
   const { state, sync, resetAll, syncNow, tuneTargets, setFast } = useStore();
   const p = state.profile!, t = state.targets!, weeks = weeksToTarget(p, t);
   const [arm, setArm] = useState(false);
-  const [email, setEmail] = useState(''); const [pass, setPass] = useState(''); const [err, setErr] = useState<string | null>(null); const [info, setInfo] = useState<string | null>(null);
 
   const bump = (n: number) => tuneTargets({ tdee: p.tdee, adj: (p.adj ?? 0) + n });
-
-  const auth = async (mode: 'in' | 'up') => {
-    if (!supabase) return;
-    setErr(null); setInfo(null);
-    if (!email.trim() || !pass) return setErr('Escribe tu correo y una contraseña.');
-    const { data, error } = mode === 'in' ? await supabase.auth.signInWithPassword({ email: email.trim(), password: pass }) : await supabase.auth.signUp({ email: email.trim(), password: pass });
-    if (error) return setErr(authMessage(error));
-    if (mode === 'up' && !data.session) setInfo('Te enviamos un correo. Abre el enlace para confirmar tu cuenta (si la página da error, no importa) y vuelve aquí a iniciar sesión.');
-    else syncNow();
-  };
 
   return (
     <Screen>
@@ -74,11 +51,7 @@ export default function Profile() {
             <>
               <H2>Tu cuenta</H2>
               <Muted style={{ marginTop: 4 }}>Guarda tus datos y usa la IA.</Muted>
-              <Label>Correo</Label><Field accessibilityLabel="Correo" value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" autoComplete="email" />
-              <Label>Contraseña</Label><Field accessibilityLabel="Contraseña" value={pass} onChangeText={setPass} secureTextEntry autoComplete="password" onSubmitEditing={() => auth('in')} />
-              <ErrorText>{err}</ErrorText>{info ? <Body>{info}</Body> : null}
-              <Btn title="Iniciar sesión" onPress={() => auth('in')} />
-              <View style={{ alignItems: 'center', marginTop: 6 }}><LinkBtn title="Crear cuenta" onPress={() => auth('up')} /></View>
+              <AccountForm canCreate />
             </>
           ) : (
             <>
