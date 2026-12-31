@@ -14,7 +14,7 @@ export default function TabsLayout() {
   if (!ready) return null;
   if (!state.profile) return <Redirect href="/onboarding" />;
   return (
-    <Tabs screenOptions={{ headerShown: false, tabBarActiveTintColor: t.green, tabBarInactiveTintColor: t.muted, tabBarStyle: { backgroundColor: t.bg, borderTopColor: t.line, height: 62 + bottom, paddingTop: 4, paddingBottom: bottom + 6 }, tabBarLabelStyle: { fontSize: 12, lineHeight: 16 } }}>
+    <Tabs screenOptions={{ headerShown: false, tabBarActiveTintColor: t.green, tabBarInactiveTintColor: t.muted, tabBarStyle: { backgroundColor: t.bg, borderTopColor: t.line, height: 66 + bottom, paddingTop: 4, paddingBottom: bottom + 4 }, tabBarLabelStyle: { fontSize: 12, lineHeight: 20 } }}>
       <Tabs.Screen name="index" options={{ title: 'Hoy', tabBarIcon: icon('today') }} />
       <Tabs.Screen name="plan" options={{ title: 'Menú', tabBarIcon: icon('menu') }} />
       <Tabs.Screen name="progress" options={{ title: 'Progreso', tabBarIcon: icon('chart') }} />
