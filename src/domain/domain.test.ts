@@ -221,3 +221,23 @@ describe('ilustraciones', () => {
     for (const k of PICTURE_KEYS) expect(existsSync(`assets/food/${k}.webp`), k).toBe(true);
   });
 });
+
+describe('cafés con nombre', () => {
+  const find = (q: string) => searchFoods(q, []).map((f) => f.id);
+  it('se encuentran aunque se escriban distinto, y todos con "café"', () => {
+    for (const q of ['cappuccino', 'capuccino', 'Capuchino']) expect(find(q), q).toContain('cappuccino');
+    expect(find('expreso')).toContain('espresso');
+    expect(find('late')[0]).toBe('latte');
+    expect(find('moca')).toContain('mocaccino');
+    const all = find('café');
+    for (const id of ['espresso', 'americano', 'cortado', 'macchiato', 'flatwhite', 'cappuccino', 'latte', 'mocaccino', 'frappe', 'coldbrew']) expect(all, id).toContain(id);
+    expect(all.length).toBeLessThanOrEqual(30);
+  });
+  it('sus calorías calzan con sus macros y usan la imagen de café', () => {
+    for (const id of find('café')) {
+      const f = FOODS[id];
+      if (id !== 'cafeirlandes' && f.k > 5) expect(Math.abs(f.p * 4 + f.c * 4 + f.f * 9 - f.k), id).toBeLessThan(4);
+      expect(pictureFor(f.n), id).toBe('hot_beverage');
+    }
+  });
+});

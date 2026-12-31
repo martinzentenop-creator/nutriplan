@@ -2,7 +2,7 @@ import type { Entry, Food } from './types';
 
 /** Lo que se bebe o se sirve líquido. Se mira cómo empieza el nombre: "café con leche" lo es, "helado de café" no. */
 const LIQUID = new RegExp('^(?:' + [
-  'aguas?', 'leches?', 'cafe', 'cafecito', 'nescafe', 'cortado', 'capp?ucc?h?ino', 'latte', 'espresso', 'expresso', 'americano', 'moca', 'mocha', 'moc+ac+ino', 'macchiato', 'frap+e', 'frap+uc+ino', 'chai', 'matcha', 'flat white',
+  'aguas?', 'leches?', 'cafe', 'cafecito', 'nescafe', 'cortado', 'capp?ucc?h?ino', 'latte', 'espresso', 'expresso', 'ristretto', 'cold brew', 'caramel macchiato', 'americano', 'moca', 'mocha', 'moc+ac+ino', 'macchiato', 'frap+e', 'frap+uc+ino', 'chai', 'matcha', 'flat white',
   'te', 'mate', 'infusion', 'aguita', 'jugos?', 'zumos?', 'nectar', 'limonada', 'naranjada', 'horchata', 'bebidas?', 'gaseosas?', 'refrescos?', 'soda', 'tonica', 'ginger ale', 'kombucha', 'kefir',
   'coca', 'coca ?cola', 'cola', 'pepsi', 'fanta', 'sprite', 'bilz', 'pap', 'kem', 'crush', 'canada dry', 'schweppes', '7 ?up', 'red ?bull', 'monster', 'gatorade', 'powerade', 'cachantun', 'isotonica', 'energetica',
   'cervezas?', 'schop', 'michelada', 'vino', 'espumante', 'champana', 'champagne', 'sidra', 'chicha', 'pisco', 'piscola', 'ron', 'ronc?ola', 'whisky', 'vodka', 'gin', 'tequila', 'licor', 'trago', 'terremoto', 'sangria', 'mojito', 'navegado', 'aperol', 'malta',

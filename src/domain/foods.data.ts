@@ -155,6 +155,28 @@ const RAW: Raw[] = [
   ["jugomanzana", "Jugo de manzana", 46, 0.1, 11, 0.1, ["vaso", "vasos", 240]],
   ["te", "Té sin azúcar", 1, 0, 0.2, 0, ["taza", "tazas", 240]],
   ["cafeleche", "Café con leche", 35, 1.8, 2.6, 1.9, ["taza", "tazas", 240]],
+  // Cafés de cafetería: sin azúcar agregada (salvo los que llevan jarabe, chocolate o helado) y con leche entera si no se indica otra.
+  ["espresso", "Espresso", 9, 0.1, 1.7, 0.2, ["taza", "tazas", 30]],
+  ["espressodoble", "Espresso doble", 9, 0.1, 1.7, 0.2, ["taza", "tazas", 60]],
+  ["ristretto", "Ristretto", 9, 0.1, 1.7, 0.2, ["taza", "tazas", 20]],
+  ["americano", "Americano", 2, 0.1, 0.3, 0, ["taza", "tazas", 240]],
+  ["cortado", "Cortado", 35, 1.7, 3.2, 1.7, ["taza", "tazas", 100]],
+  ["macchiato", "Macchiato", 22, 0.9, 2.4, 1, ["taza", "tazas", 40]],
+  ["flatwhite", "Flat white", 42, 2.1, 3.6, 2.1, ["taza", "tazas", 160]],
+  ["cappuccino", "Cappuccino", 42, 2.2, 3.5, 2.2, ["taza", "tazas", 180]],
+  ["latte", "Latte", 50, 2.6, 4, 2.7, ["taza", "tazas", 300]],
+  ["lattedesc", "Latte descremado", 29, 2.8, 4.2, 0.1, ["taza", "tazas", 300]],
+  ["latteavena", "Latte con leche de avena", 37, 0.8, 5.4, 1.2, ["taza", "tazas", 300]],
+  ["lattealm", "Latte con leche de almendras", 13, 0.5, 0.4, 1, ["taza", "tazas", 300]],
+  ["lattevainilla", "Latte vainilla", 67, 2.4, 9, 2.4, ["taza", "tazas", 300]],
+  ["caramelmac", "Caramel macchiato", 70, 2.4, 9.5, 2.5, ["taza", "tazas", 300]],
+  ["mocaccino", "Mocaccino", 71, 2.4, 9.9, 2.4, ["taza", "tazas", 300]],
+  ["cafevienes", "Café vienés (con crema)", 53, 0.7, 2.7, 4.4, ["taza", "tazas", 200]],
+  ["cafehelado", "Café helado (con helado y crema)", 64, 1, 6.3, 3.9, ["taza", "tazas", 300]],
+  ["frappe", "Frappé de café", 47, 0.7, 9.7, 0.6, ["taza", "tazas", 350]],
+  ["coldbrew", "Cold brew", 2, 0.1, 0.3, 0, ["taza", "tazas", 300]],
+  ["cafeirlandes", "Café irlandés", 104, 0.4, 3.2, 5.2, ["taza", "tazas", 200]],
+  ["cafedescaf", "Café descafeinado", 1, 0.1, 0, 0, ["taza", "tazas", 240]],
   ["vino", "Vino tinto", 85, 0.1, 2.6, 0, ["copa", "copas", 150]],
   ["mayo", "Mayonesa", 680, 1, 0.6, 75, ["cucharada", "cucharadas", 14]],
   ["ketchup", "Kétchup", 112, 1.7, 26, 0.1, ["cucharada", "cucharadas", 17]],
@@ -181,6 +203,14 @@ const FIBER: Record<string, number> = {
 export const FOODS: Record<string, Food> = Object.fromEntries(
   RAW.map(([id, n, k, p, c, f, u]) => [id, { id, n, k, p, c, f, fi: FIBER[id] ?? 0, ...(u ? { u } : {}) } as Food]),
 );
+
+/** Otras formas de escribir o nombrar un alimento, para encontrarlo en el buscador. */
+export const ALIASES: Record<string, string> = {
+  espresso: 'cafe expreso', espressodoble: 'cafe expreso doble doppio', ristretto: 'cafe ristreto', americano: 'cafe largo', cortado: 'cafe', macchiato: 'cafe machiato manchado',
+  flatwhite: 'cafe', cappuccino: 'cafe capuccino capuchino cappuchino', latte: 'cafe late', lattedesc: 'cafe late light', latteavena: 'cafe late', lattealm: 'cafe late',
+  lattevainilla: 'cafe late vanilla', caramelmac: 'cafe caramelo machiato', mocaccino: 'cafe mocca moca mocha mokaccino mocachino capuccino', cafehelado: 'iced coffee', frappe: 'cafe frape frappuccino',
+  coldbrew: 'cafe frio', cafe: 'filtrado instantaneo nescafe', cafedescaf: 'decaf',
+};
 
 export const AVOID_LABELS = {
   "lactosa": "Lácteos / lactosa",
@@ -215,9 +245,23 @@ export const ALLERGEN_TAGS: Record<keyof typeof AVOID_LABELS, string[]> = {
     "flan",
     "arrozleche",
     "cafeleche",
+    "cortado",
+    "macchiato",
+    "flatwhite",
+    "cappuccino",
+    "latte",
+    "lattedesc",
+    "lattevainilla",
+    "caramelmac",
+    "mocaccino",
+    "cafevienes",
+    "cafehelado",
+    "frappe",
+    "cafeirlandes",
     "pizza"
   ],
   "gluten": [
+    "latteavena",
     "pasta",
     "avena",
     "panint",
@@ -254,6 +298,7 @@ export const ALLERGEN_TAGS: Record<keyof typeof AVOID_LABELS, string[]> = {
     "nueces",
     "mantmani",
     "lechealm",
+    "lattealm",
     "pistachos",
     "caju",
     "nutella"

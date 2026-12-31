@@ -16,7 +16,7 @@ describe('líquidos en ml', () => {
       expect(liquidName(n), n).toBe(false);
   });
   it('clasifica los alimentos incluidos', () => {
-    expect(Object.values(FOODS).filter(isLiquid).map((f) => f.id).sort()).toEqual(['aceite', 'cafe', 'cafeleche', 'cerveza', 'gaseosa', 'jugomanzana', 'jugonaranja', 'kefir', 'leche', 'lechealm', 'lechedesc', 'lechesoya', 'salsasoya', 'sopapollo', 'te', 'vino']);
+    expect(Object.values(FOODS).filter(isLiquid).map((f) => f.id).sort()).toEqual(['aceite', 'americano', 'cafe', 'cafedescaf', 'cafehelado', 'cafeirlandes', 'cafeleche', 'cafevienes', 'cappuccino', 'caramelmac', 'cerveza', 'coldbrew', 'cortado', 'espresso', 'espressodoble', 'flatwhite', 'frappe', 'gaseosa', 'jugomanzana', 'jugonaranja', 'kefir', 'latte', 'lattealm', 'latteavena', 'lattedesc', 'lattevainilla', 'leche', 'lechealm', 'lechedesc', 'lechesoya', 'macchiato', 'mocaccino', 'ristretto', 'salsasoya', 'sopapollo', 'te', 'vino']);
     expect(MARKET.filter(isLiquid).map((f) => f.n)).toMatchInlineSnapshot(`
       [
         "Leche entera (Soprole)",

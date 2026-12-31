@@ -1,4 +1,4 @@
-import { ALLERGEN_TAGS, FOODS } from './foods.data';
+import { ALIASES, ALLERGEN_TAGS, FOODS } from './foods.data';
 import type { Avoid, DayLog, Entry, Food, MealKey } from './types';
 import { shift } from './dates';
 import { isLiquid, measure } from './liquids';
@@ -80,9 +80,11 @@ export function searchFoods(query: string, custom: Food[], limit = 60): Food[] {
   const q = normText(query.trim());
   const all = [...custom, ...Object.values(FOODS)];
   if (!q) return all.slice(0, limit);
+  // Primero lo que empieza así, después lo que tiene una palabra que empieza así.
+  const rank = (f: Food) => (normText(f.n).startsWith(q) ? 2 : ` ${normText(f.n)} ${ALIASES[f.id] ?? ''}`.includes(` ${q}`) ? 1 : 0);
   return all
-    .filter((f) => normText(f.n).includes(q))
-    .sort((a, b) => Number(normText(b.n).startsWith(q)) - Number(normText(a.n).startsWith(q)))
+    .filter((f) => normText(f.n).includes(q) || ALIASES[f.id]?.includes(q))
+    .sort((a, b) => rank(b) - rank(a))
     .slice(0, limit);
 }
 

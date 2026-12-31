@@ -93,7 +93,7 @@ export function SearchView(p: Props) {
   const busy = !current && !offline;
   const data = useMemo(() => {
     const have = new Set<string>();
-    const basics = typed && !brand ? searchFoods(typed, custom, 20) : [];
+    const basics = typed && !brand ? searchFoods(typed, custom, 30) : [];
     // El catálogo incluido sale al instante y no depende de internet.
     return [...basics, ...searchMarket({ text: typed, brand }), ...(current?.foods ?? [])].filter((f) => !have.has(f.id) && !!have.add(f.id));
   }, [typed, brand, custom, current]);

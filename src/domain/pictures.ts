@@ -15,7 +15,7 @@ const RULES: [string, string][] = [
   ['pan (de )?(hot ?dog|completo)|completo|italiano|hot ?dog|salchichas?|vienesas?|chorizo|longaniza|choripan', 'hot_dog'],
   ['pan (de )?hamburguesa|hamburguesa\\w*|cheeseburger|big mac', 'hamburger'], ['mantequilla de mani|mani|cacahuetes?', 'peanuts'],
   ['crema de avellanas|chocolates?|cacao|nutella|sahne|bon o bon|brownie|triton', 'chocolate_bar'], ['chocolate con leche|leche con chocolate|chocolatada|leche (sabor|con sabor) \\w+', 'beverage_box'],
-  ['cafe\\w*|cappuccino|latte|mocca|cortado|te con leche', 'hot_beverage'], ['te|mate|infusion|agua de hierbas', 'teacup_without_handle'],
+  ['cafe\\w*|cap+uc+h?ino|latte|moc+a|moca?c+h?ino|espresso|expresso|ristretto|americano|macchiato|flat white|frappe|cold brew|cortado|te con leche', 'hot_beverage'], ['te|mate|infusion|agua de hierbas', 'teacup_without_handle'],
   ['leche condensada', 'jar'], ['leches?|kefir|batido|proteina|whey|licuado', 'glass_of_milk'],
   ['yogh?urt?\\w*|yogur\\w*|avena|granola|cereal\\w*|corn ?flakes|muesli|chocapic|zucaritas|fitness|special k|polenta|semillas? de chia|chia|linaza|bowl', 'bowl_with_spoon'],
   ['palomitas|cabritas|pop ?corn', 'popcorn'], ['barra (de )?(cereal|proteina)\\w*|galletas?|oreo|alfajor\\w*|cookies?', 'cookie'],
