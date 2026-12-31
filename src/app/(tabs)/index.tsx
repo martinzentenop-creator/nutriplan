@@ -9,6 +9,7 @@ import { amountLabel, dayTotals } from '@/domain/nutrition';
 import { useStore } from '@/data/store';
 import { stravaActions, useStrava } from '@/data/strava';
 import { actsOf, creditOn, sportLabel } from '@/domain/strava';
+import { FoodPic } from '@/ui/FoodPic';
 import { Icon } from '@/ui/icons';
 import { Body, Card, H1, H2, IconBtn, Muted, MacroBar, Ring, Row, Screen, useStyles } from '@/ui/kit';
 
@@ -25,7 +26,7 @@ export default function Today() {
   const credit = creditOn(strava, date), acts = actsOf(strava, date);
   const T = state.targets!, d = day(date), tot = dayTotals(d), isToday = date === today();
   const go = (meal: MealKey, id?: string) => router.push({ pathname: '/add-food', params: { meal, date, ...(id ? { edit: id } : {}) } });
-  const unitOf = (fid: string) => (FOODS[fid] ?? state.custom.find((f) => f.id === fid))?.u;
+  const foodOf = (fid: string) => FOODS[fid] ?? state.custom.find((f) => f.id === fid);
   // Al completar la meta aparece un vaso más, por si sigues tomando.
   const glasses = Math.min(MAX_GLASSES, Math.max(T.water, d.water + 1));
 
@@ -87,8 +88,9 @@ export default function Today() {
               <View style={[s.icon, { width: 40, height: 40, backgroundColor: t.greenLight }]}><Icon name="plus" color={t.greenDark} /></View>
             </Pressable>
             {items.map((e, i) => (
-              <Pressable key={e.id} accessibilityRole="button" accessibilityLabel={`Editar ${e.n}`} onPress={() => go(m, e.id)} style={[s.kv, { alignItems: 'center', minHeight: 52 }, i === 0 && { marginTop: 8 }]}>
-                <View style={{ flex: 1 }}><Body>{e.n}</Body><Muted>{amountLabel(e.g, unitOf(e.fid))}</Muted></View>
+              <Pressable key={e.id} accessibilityRole="button" accessibilityLabel={`Editar ${e.n}`} onPress={() => go(m, e.id)} style={[s.kv, { alignItems: 'center', gap: 12, minHeight: 60 }, i === 0 && { marginTop: 8 }]}>
+                <FoodPic food={{ id: e.fid, n: e.n, img: e.img ?? foodOf(e.fid)?.img }} />
+                <View style={{ flex: 1 }}><Body>{e.n}</Body><Muted>{amountLabel(e.g, foodOf(e.fid)?.u)}</Muted></View>
                 <Body bold>{Math.round(e.k)}</Body>
               </Pressable>
             ))}

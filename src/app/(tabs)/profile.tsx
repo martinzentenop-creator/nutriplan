@@ -74,7 +74,7 @@ export default function Profile() {
       {cloudEnabled ? <StravaCard /> : null}
       <View style={{ alignItems: 'center', marginTop: 18 }}>
         <LinkBtn title={arm ? '¿Seguro? Toca otra vez para borrar todo' : 'Borrar mis datos'} danger onPress={async () => { if (!arm) return setArm(true); setArm(false); await resetAll(); router.replace('/onboarding'); }} />
-        <Muted style={{ textAlign: 'center', marginTop: 6, fontSize: 12 }}>Valores orientativos; no reemplazan a un nutricionista.{'\n'}Productos: Open Food Facts.</Muted>
+        <Muted style={{ textAlign: 'center', marginTop: 6, fontSize: 12 }}>Valores orientativos; no reemplazan a un nutricionista.{'\n'}Productos y sus fotos: Open Food Facts.</Muted>
       </View>
     </Screen>
   );

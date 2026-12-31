@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { aiErrorText, estimateMeal, estimatePhoto, NEEDS_LOGIN, type AiItem } from '@/data/ai';
-import type { Photo } from '@/data/photo';
+import { savePhoto, type Photo } from '@/data/photo';
 import { uid } from '@/domain/nutrition';
 import type { Entry } from '@/domain/types';
+import { FoodPic } from '@/ui/FoodPic';
 import { Icon } from '@/ui/icons';
 import { Body, Btn, Field, Muted, SheetHeader, useStyles } from '@/ui/kit';
 
@@ -15,7 +16,7 @@ const run = (src: AiSource, note: string) =>
   src.photo ? estimatePhoto(src.photo.base64, note) : estimateMeal(note ? `${src.text}. Aclaración: ${note}` : src.text);
 
 /** Analiza la foto o el texto apenas se abre; solo queda desmarcar lo que sobre y agregar. */
-export function AiView({ src, signedOut, onAdd, onBack, onLogin }: { src: AiSource; signedOut: boolean; onAdd: (e: Entry[]) => void; onBack: () => void; onLogin: () => void }) {
+export function AiView({ src, signedOut, onAdd, onBack, onLogin }: { src: AiSource; signedOut: boolean; onAdd: (e: Entry[]) => void | Promise<void>; onBack: () => void; onLogin: () => void }) {
   const { t } = useStyles();
   const [note, setNote] = useState('');
   const [req, setReq] = useState<Request>({ note: '' });
@@ -34,7 +35,12 @@ export function AiView({ src, signedOut, onAdd, onBack, onLogin }: { src: AiSour
   const login = signedOut || !!done?.login;
   const picked = done?.items.filter((x) => x.on) ?? [];
   const toggle = (i: number) => done && setRes({ ...done, items: done.items.map((x, j) => (j === i ? { ...x, on: !x.on } : x)) });
-  const add = () => onAdd(picked.map(({ n, g, k, p, c, f }) => ({ id: uid(), fid: `ai:${uid()}`, n, g, k, p, c, f, ai: 1 as const })));
+  const [saving, setSaving] = useState(false);
+  const add = async () => {
+    setSaving(true);
+    const img = src.photo ? await savePhoto(src.photo) : null;
+    onAdd(picked.map(({ n, g, k, p, c, f }) => ({ id: uid(), fid: `ai:${uid()}`, n, g, k, p, c, f, ai: 1 as const, ...(img ? { img } : {}) })));
+  };
 
   return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 24 }}>
@@ -53,11 +59,12 @@ export function AiView({ src, signedOut, onAdd, onBack, onLogin }: { src: AiSour
           {done.items.map((x, i) => (
             <Pressable key={i} accessibilityRole="checkbox" accessibilityState={{ checked: x.on }} onPress={() => toggle(i)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: t.card, borderRadius: 14, padding: 12, minHeight: 60, marginBottom: 6, opacity: x.on ? 1 : 0.45 }}>
               <View style={{ width: 26, height: 26, borderRadius: 8, borderWidth: 2, borderColor: x.on ? t.green : t.muted, backgroundColor: x.on ? t.green : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{x.on ? <Icon name="check" color={t.onGreen} size={18} strokeWidth={2.6} /> : null}</View>
+              {src.photo ? null : <FoodPic food={{ n: x.n }} />}
               <View style={{ flex: 1 }}><Body>{x.n}</Body><Muted>{Math.round(x.g)} g</Muted></View>
               <Text style={{ color: t.ink, fontWeight: '700', fontSize: 16 }}>{Math.round(x.k)}</Text>
             </Pressable>
           ))}
-          <Btn title={`Agregar · ${Math.round(picked.reduce((a, x) => a + x.k, 0)).toLocaleString('es')} kcal`} onPress={add} disabled={!picked.length} />
+          <Btn title={saving ? 'Agregando…' : `Agregar · ${Math.round(picked.reduce((a, x) => a + x.k, 0)).toLocaleString('es')} kcal`} onPress={add} disabled={saving || !picked.length} />
           <View style={{ marginTop: 20 }}>
             <Field accessibilityLabel="Corregir" value={note} onChangeText={setNote} maxLength={200} placeholder="¿Algo que corregir? Ej: era media porción" />
             {note.trim() ? <Btn title="Volver a calcular" variant="ghost" onPress={() => setReq({ note: note.trim() })} /> : null}

@@ -47,7 +47,7 @@ export interface Food {
   source?: 'off' | 'custom' | 'ref';
   /** Alérgenos declarados (productos de supermercado) */
   tags?: Avoid[];
-  /** Miniatura del producto (solo productos de supermercado) */
+  /** Miniatura del producto (productos de supermercado) */
   img?: string;
 }
 
@@ -61,6 +61,8 @@ export interface Entry {
   c: number;
   f: number;
   ai?: 1;
+  /** Foto que tomaste de esta comida (enlace privado) */
+  img?: string;
 }
 
 export interface DayLog {

@@ -5,6 +5,7 @@ import { buildMeal, pickSuggestions, shoppingList, weekDate, type BuiltMeal } fr
 import { approxPortion } from '@/domain/nutrition';
 import { MEALS, MEAL_LABEL, type MealKey } from '@/domain/types';
 import { useStore } from '@/data/store';
+import { FoodPic } from '@/ui/FoodPic';
 import { Icon } from '@/ui/icons';
 import { Body, Card, H1, H2, IconBtn, LinkBtn, Muted, Row, Screen, Seg, useStyles } from '@/ui/kit';
 
@@ -19,14 +20,15 @@ function Suggestion({ meal, on, onToggle }: { meal: BuiltMeal; on: boolean; onTo
   return (
     <View style={{ backgroundColor: t.card, borderRadius: 14, marginTop: 6 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', paddingRight: 8 }}>
-        <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} style={{ flex: 1, padding: 12, minHeight: 60, justifyContent: 'center' }}>
-          <Body>{meal.name}</Body><Muted>{Math.round(meal.sum.k)} kcal</Muted>
+        <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, minHeight: 64 }}>
+          <FoodPic food={{ n: meal.name }} />
+          <View style={{ flex: 1 }}><Body>{meal.name}</Body><Muted>{Math.round(meal.sum.k)} kcal</Muted></View>
         </Pressable>
         <IconBtn name={on ? 'check' : 'plus'} tone={on ? 'solid' : 'soft'} label={on ? `Quitar ${meal.name}` : `Agregar ${meal.name} a hoy`} onPress={onToggle} />
       </View>
       {open ? (
         <View style={{ paddingHorizontal: 12, paddingBottom: 8 }}>
-          {meal.items.map((e) => <View key={e.fid} style={s.kv}><Body>{e.n}</Body><Muted style={{ marginLeft: 12 }}>{approxPortion(e.fid, e.g).replace('≈ ', '') || fmtG(e.g)}</Muted></View>)}
+          {meal.items.map((e) => <View key={e.fid} style={[s.kv, { alignItems: 'center', gap: 10 }]}><FoodPic food={{ id: e.fid, n: e.n }} size={32} /><View style={{ flex: 1 }}><Body>{e.n}</Body></View><Muted>{approxPortion(e.fid, e.g).replace('≈ ', '') || fmtG(e.g)}</Muted></View>)}
         </View>
       ) : null}
     </View>

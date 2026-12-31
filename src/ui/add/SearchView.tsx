@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ActivityIndicator, FlatList, Image, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, ScrollView, Text, View } from 'react-native';
 import { MARKET_BRANDS, searchMarket } from '@/data/market';
 import { brandTag, browseOff, POPULAR_BRANDS, type OffPage } from '@/data/openfoodfacts';
 import { AVOID_LABELS } from '@/domain/foods.data';
 import { amountLabel, defaultPortion, foodConflicts, looksLikeMeal, searchFoods } from '@/domain/nutrition';
 import type { Avoid, Entry, Food } from '@/domain/types';
+import { FoodPic } from '@/ui/FoodPic';
 import { Icon, type IconName } from '@/ui/icons';
 import { Body, Chip, Field, IconBtn, LinkBtn, Muted, useStyles } from '@/ui/kit';
 
@@ -17,7 +18,7 @@ interface Props {
   text: string; setText: (v: string) => void;
   brand: string | null; setBrand: (v: string | null) => void;
   custom: Food[]; avoid: Avoid[];
-  recents: Entry[]; unitOf: (fid: string) => Food['u'];
+  recents: Entry[]; foodOf: (fid: string) => Food | undefined;
   repeat: { title: string; items: Entry[] } | null;
   isAdded: (key: string) => boolean;
   onToggleFood: (f: Food) => void; onToggleEntry: (e: Entry) => void; onRepeat: () => void;
@@ -27,12 +28,13 @@ interface Props {
 }
 
 /** Fila de alimento: tocar el texto abre la cantidad; el botón la agrega (o la quita) de inmediato. */
-function FoodRow({ title, detail, img, warn, on, onOpen, onToggle }: { title: string; detail: string; img?: string; warn?: string; on: boolean; onOpen: () => void; onToggle: () => void }) {
+function FoodRow({ food, detail, warn, on, onOpen, onToggle }: { food: { id?: string; n: string; img?: string }; detail: string; warn?: string; on: boolean; onOpen: () => void; onToggle: () => void }) {
   const { t } = useStyles();
+  const title = food.n;
   return (
     <View style={{ backgroundColor: t.card, borderRadius: 14, marginBottom: 6, paddingRight: 8, flexDirection: 'row', alignItems: 'center' }}>
-      <Pressable accessibilityRole="button" accessibilityHint="Elegir cantidad" onPress={onOpen} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', padding: 12, minHeight: 60 }}>
-        {img ? <Image source={{ uri: img }} accessibilityIgnoresInvertColors style={{ width: 40, height: 40, borderRadius: 8, marginRight: 12, backgroundColor: '#fff' }} resizeMode="contain" /> : null}
+      <Pressable accessibilityRole="button" accessibilityHint="Elegir cantidad" onPress={onOpen} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, minHeight: 64 }}>
+        <FoodPic food={food} />
         <View style={{ flex: 1 }}>
           <Body>{title}</Body>
           <Muted>{detail}</Muted>
@@ -131,7 +133,7 @@ export function SearchView(p: Props) {
           ) : null}
           {p.recents.length ? <Title>Recientes</Title> : null}
           {p.recents.map((e) => (
-            <FoodRow key={e.id} title={e.n} detail={`${amountLabel(e.g, p.unitOf(e.fid))} · ${Math.round(e.k)} kcal`} on={p.isAdded(e.id)} onOpen={() => p.onOpenEntry(e)} onToggle={() => p.onToggleEntry(e)} />
+            <FoodRow key={e.id} food={{ id: e.fid, n: e.n, img: e.img ?? p.foodOf(e.fid)?.img }} detail={`${amountLabel(e.g, p.foodOf(e.fid)?.u)} · ${Math.round(e.k)} kcal`} on={p.isAdded(e.id)} onOpen={() => p.onOpenEntry(e)} onToggle={() => p.onToggleEntry(e)} />
           ))}
           <Title>Productos del supermercado</Title>
         </>
@@ -167,7 +169,7 @@ export function SearchView(p: Props) {
         style={{ flex: 1, marginTop: brand ? 12 : 0 }}
         renderItem={({ item: f }) => {
           const d = defaultPortion(f), hit = foodConflicts(f, p.avoid);
-          return <FoodRow title={f.n} img={f.img} detail={`${d.label} · ${Math.round((f.k * d.g) / 100)} kcal`} warn={hit.map((x) => AVOID_LABELS[x].toLowerCase()).join(', ')} on={p.isAdded(f.id)} onOpen={() => p.onOpenFood(f)} onToggle={() => p.onToggleFood(f)} />;
+          return <FoodRow food={f} detail={`${d.label} · ${Math.round((f.k * d.g) / 100)} kcal`} warn={hit.map((x) => AVOID_LABELS[x].toLowerCase()).join(', ')} on={p.isAdded(f.id)} onOpen={() => p.onOpenFood(f)} onToggle={() => p.onToggleFood(f)} />;
         }}
         extraData={p.isAdded}
         keyboardShouldPersistTaps="handled"

@@ -1,6 +1,7 @@
 import type { Avoid, Food } from '@/domain/types';
 import { normText } from '@/domain/nutrition';
 import rows from './market.json';
+import images from './marketImages.json';
 
 /**
  * Catálogo incluido en la app con productos de marcas comunes en supermercados chilenos.
@@ -20,7 +21,45 @@ export const MARKET: MarketFood[] = (rows as Row[]).map(([brand, name, cat, k, p
   ...(u ? { u } : {}),
   source: 'ref' as const,
   brand, cat,
-}));
+})).map((m) => ({ ...m, ...((images as Record<string, string>)[m.id] ? { img: (images as Record<string, string>)[m.id] } : {}) }));
+
+const BY_ID = new Map(MARKET.map((m) => [m.id, m]));
+const words = (s: string) => normText(s).replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter((w) => w.length > 2);
+/** Marcas que por sí solas nombran el producto ("unas Doritos"). */
+const ALONE = new Set(['doritos', 'coca cola', 'pepsi', 'lays', 'cachantun']);
+/** Productos que se reconocen sin nombrar la marca ("un bol de Zucaritas"). */
+const KNOWN = ['Zucaritas', 'Chocapic', 'Nutella', 'Oreo', 'Fanta', 'Sprite', 'Sahne-Nuss', 'Bon o Bon', 'Special K', 'Tritón', 'Coca-Cola Zero'];
+
+const found = new Map<string, string | undefined>();
+/** Foto del producto de marca que se nombra en un texto libre ("yoghurt Soprole de frutilla"), si está en el catálogo. */
+export function brandImage(name: string): string | undefined {
+  if (!found.has(name)) found.set(name, findBrandImage(name));
+  return found.get(name);
+}
+
+function findBrandImage(name: string): string | undefined {
+  const t = ` ${normText(name).replace(/[^a-z0-9]+/g, ' ').trim()} `;
+  const has = (x: string) => t.includes(` ${normText(x).replace(/[^a-z0-9]+/g, ' ').trim()} `);
+  let best: string | undefined, score = 0;
+  for (const m of MARKET) {
+    if (!m.img) continue;
+    const brand = normText(m.brand).replace(/[^a-z0-9]+/g, ' ');
+    const own = m.n.slice(0, m.n.lastIndexOf(' (')), known = KNOWN.some((k) => normText(own).includes(normText(k)) && has(k));
+    if (!known && !has(m.brand)) continue;
+    const hits = words(own).filter((w) => !brand.includes(w) && has(w)).length;
+    const s = (known ? 5 : 0) + hits + (ALONE.has(brand) ? 0.5 : 0);
+    if (s > score) { score = s; best = m.img; }
+  }
+  return best;
+}
+
+/** Imagen de un alimento: la propia, la del catálogo o, si es un texto libre, la de la marca que nombra. Sin ninguna, se usa una ilustración. */
+export function imageOf(x: { id?: string; n: string; img?: string }): string | undefined {
+  if (x.img) return x.img;
+  const known = x.id ? BY_ID.get(x.id) : undefined;
+  return known ? known.img : brandImage(x.n);
+}
+
 
 /** Marcas del catálogo, de la que tiene más productos a la que tiene menos. */
 export const MARKET_BRANDS: string[] = (() => {

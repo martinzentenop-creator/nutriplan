@@ -1,9 +1,11 @@
+import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GLASS_ML, calcTargets, refreshTargets, weeksToTarget } from './calc';
 import { ALLERGEN_TAGS, AVOID_LABELS, FOODS } from './foods.data';
 import { buildMeal, generateWeek, pickSuggestions, shoppingList, slotOptions, SUGGESTIONS } from './menu';
 import { amountLabel, conflicts, dayTotals, emptyDay, entryOf, foodOfEntry, lastMeal, looksLikeMeal, recentEntries, searchFoods } from './nutrition';
 import { mainPart, mergeRemote } from './sync';
+import { DEFAULT_PICTURE, PICTURE_KEYS, pictureFor } from './pictures';
 import { TEMPLATES } from './templates.data';
 import { EMPTY_STRAVA, burnedOn, creditOn, groupByDay, needsFetch, sportLabel, type StravaAct, type StravaState } from './strava';
 import { MEALS, type AppState, type Avoid, type DayLog } from './types';
@@ -198,5 +200,23 @@ describe('sincronización', () => {
     const r = mergeRemote(now, mainPart(synced), synced.log);
     expect(r.log['2026-12-30'].water).toBe(2);
     expect(r.log['2026-12-29'].water).toBe(3);
+  });
+});
+
+describe('ilustraciones', () => {
+  it('todos los alimentos y menús incluidos tienen una propia', () => {
+    const names = [...Object.values(FOODS).map((f) => f.n), ...Object.values(TEMPLATES).flat().map((t) => t.n)];
+    expect(names.filter((n) => pictureFor(n) === DEFAULT_PICTURE)).toEqual([]);
+  });
+  it('manda lo que se nombra primero y los nombres compuestos', () => {
+    expect(pictureFor('Pollo con arroz')).toBe('poultry_leg');
+    expect(pictureFor('Arroz con pollo')).toBe('cooked_rice');
+    expect(pictureFor('Papas fritas')).toBe('french_fries');
+    expect(pictureFor('Mantequilla de maní')).toBe('peanuts');
+    expect(pictureFor('Té verde')).toBe('teacup_without_handle');
+    expect(pictureFor('algo rarísimo')).toBe(DEFAULT_PICTURE);
+  });
+  it('cada ilustración existe como archivo', () => {
+    for (const k of PICTURE_KEYS) expect(existsSync(`assets/food/${k}.webp`), k).toBe(true);
   });
 });

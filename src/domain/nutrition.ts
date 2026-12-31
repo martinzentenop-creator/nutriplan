@@ -83,7 +83,7 @@ export function amountLabel(g: number, u?: Food['u']): string {
 
 /** Reconstruye el alimento (valores por 100 g) desde algo ya registrado, p. ej. lo que estimó la IA. */
 export const foodOfEntry = (e: Entry): Food => ({
-  id: e.fid, n: e.n, k: (e.k / e.g) * 100, p: (e.p / e.g) * 100, c: (e.c / e.g) * 100, f: (e.f / e.g) * 100,
+  id: e.fid, n: e.n, ...(e.img ? { img: e.img } : {}), k: (e.k / e.g) * 100, p: (e.p / e.g) * 100, c: (e.c / e.g) * 100, f: (e.f / e.g) * 100,
 });
 
 /** Lo último que registraste, sin repetir: primero lo de esta comida y después lo de las demás. */
