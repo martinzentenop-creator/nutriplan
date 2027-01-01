@@ -2,6 +2,7 @@ import { ALIASES, ALLERGEN_TAGS, FOODS } from './foods.data';
 import type { Avoid, DayLog, Entry, Food, MealKey } from './types';
 import { shift } from './dates';
 import { isLiquid, measure } from './liquids';
+import { scaleMicros } from './micros';
 import { MEALS } from './types';
 
 export const r1 = (n: number) => Math.round(n * 10) / 10;
@@ -19,6 +20,7 @@ export function entryOf(food: Food, grams: number): Entry {
     c: r1((food.c * grams) / 100),
     f: r1((food.f * grams) / 100),
     ...(food.fi == null ? {} : { fi: r1((food.fi * grams) / 100) }),
+    ...(food.mi ? { mi: scaleMicros(food.mi, grams / 100) } : {}),
   };
 }
 
@@ -47,8 +49,8 @@ export function dayFiber(d: DayLog | undefined): number | null {
 }
 
 /** Una porción de una comida que rinde varias (con menos de 1, la agranda). */
-export const portionOf = <T extends Pick<Entry, 'g' | 'k' | 'p' | 'c' | 'f' | 'fi'>>(items: T[], portions: number): T[] => items.map((e) => ({
-  ...e, g: r1(e.g / portions), k: r1(e.k / portions), p: r1(e.p / portions), c: r1(e.c / portions), f: r1(e.f / portions), ...(e.fi == null ? {} : { fi: r1(e.fi / portions) }),
+export const portionOf = <T extends Pick<Entry, 'g' | 'k' | 'p' | 'c' | 'f' | 'fi' | 'mi'>>(items: T[], portions: number): T[] => items.map((e) => ({
+  ...e, g: r1(e.g / portions), k: r1(e.k / portions), p: r1(e.p / portions), c: r1(e.c / portions), f: r1(e.f / portions), ...(e.fi == null ? {} : { fi: r1(e.fi / portions) }), ...(e.mi ? { mi: scaleMicros(e.mi, 1 / portions) } : {}),
 }));
 
 /** Nombre corto para una comida a partir de sus alimentos: "Arroz, pollo y ensalada". */
@@ -114,7 +116,7 @@ export function amountLabel(e: Pick<Entry, 'n' | 'g' | 'ml'>, u?: Food['u']): st
 
 /** Reconstruye el alimento (valores por 100 g) desde algo ya registrado, p. ej. lo que estimó la IA. */
 export const foodOfEntry = (e: Entry): Food => ({
-  id: e.fid, n: e.n, ...(e.img ? { img: e.img } : {}), ...(e.ml == null ? {} : { ml: e.ml }), k: (e.k / e.g) * 100, p: (e.p / e.g) * 100, c: (e.c / e.g) * 100, f: (e.f / e.g) * 100, ...(e.fi == null ? {} : { fi: (e.fi / e.g) * 100 }),
+  id: e.fid, n: e.n, ...(e.img ? { img: e.img } : {}), ...(e.ml == null ? {} : { ml: e.ml }), k: (e.k / e.g) * 100, p: (e.p / e.g) * 100, c: (e.c / e.g) * 100, f: (e.f / e.g) * 100, ...(e.fi == null ? {} : { fi: (e.fi / e.g) * 100 }), ...(e.mi ? { mi: scaleMicros(e.mi, 100 / e.g) } : {}),
 });
 
 /** Lo último que registraste, sin repetir: primero lo de esta comida y después lo de las demás. */

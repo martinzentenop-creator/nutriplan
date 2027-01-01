@@ -1,4 +1,6 @@
 import { isLiquid, liquidName, measure } from '@/domain/liquids';
+import { cleanMicros, sumMicros, type Micros } from '@/domain/micros';
+import { r1 } from '@/domain/nutrition';
 import type { MealKey } from '@/domain/types';
 import { supabase } from './supabase';
 
@@ -26,6 +28,8 @@ export const aiErrorText = (e: unknown, fallback: string): string => {
 
 /** `g` son ml cuando `ml` es true (líquidos). */
 export interface AiItem { n: string; ml: boolean; g: number; k: number; p: number; c: number; f: number; fi?: number }
+/** Un plato entero: los valores son la suma de todo lo que trae (`parts`). */
+export interface Plate extends AiItem { mi: Micros; parts: string[] }
 
 /** Estima alimentos y macros a partir de un texto, usando la Edge Function `estimate-meal` (la clave de la API vive solo en el servidor). */
 export async function estimateMeal(text: string): Promise<AiItem[]> {
@@ -35,12 +39,12 @@ export async function estimateMeal(text: string): Promise<AiItem[]> {
   return sanitize((data as { items?: unknown })?.items);
 }
 
-/** Estima los alimentos de una foto (JPEG en base64), con una nota opcional. Misma función de servidor que el texto. */
-export async function estimatePhoto(base64: string, note?: string): Promise<AiItem[]> {
+/** Estima el plato de una foto (JPEG en base64), con una nota opcional. null si no se ve comida. */
+export async function estimatePhoto(base64: string, note?: string): Promise<Plate | null> {
   if (!supabase) throw new Error('La IA requiere conectar Supabase.');
-  const { data, error } = await supabase.functions.invoke('estimate-meal', { body: { image: base64, mime: 'image/jpeg', text: note?.trim() || undefined } });
+  const { data, error } = await supabase.functions.invoke('estimate-meal', { body: { mode: 'plate', image: base64, mime: 'image/jpeg', text: note?.trim() || undefined } });
   if (error) throw asAiError(error);
-  return sanitize((data as { items?: unknown })?.items);
+  return parsePlate(data);
 }
 
 /** Valores por 100 g (o 100 ml) leídos de la foto de una etiqueta; null si no se lee una tabla nutricional. */
@@ -49,6 +53,19 @@ export async function readLabel(base64: string): Promise<{ n: string; ml: boolea
   const { data, error } = await supabase.functions.invoke('estimate-meal', { body: { mode: 'label', image: base64, mime: 'image/jpeg' } });
   if (error) throw asAiError(error);
   return parseLabel(data);
+}
+
+/** Junta en un solo plato los alimentos que reconoció la IA. */
+export function parsePlate(raw: unknown): Plate | null {
+  const o = (raw ?? {}) as Record<string, unknown>;
+  const items = (Array.isArray(o.items) ? o.items.slice(0, 12) : []).flatMap((x) => sanitize([x]).map((it) => ({ ...it, mi: cleanMicros((x as { mi?: unknown }).mi, it.c, it.f) })));
+  if (!items.length) return null;
+  const sum = (k: 'g' | 'k' | 'p' | 'c' | 'f') => r1(items.reduce((a, x) => a + x[k], 0));
+  const parts = items.map((x) => x.n);
+  return {
+    n: String(o.n ?? '').trim().slice(0, 60) || parts.join(', ').slice(0, 60), ml: items.every((x) => x.ml), g: sum('g'), k: sum('k'), p: sum('p'), c: sum('c'), f: sum('f'),
+    ...(items.every((x) => x.fi != null) ? { fi: r1(items.reduce((a, x) => a + x.fi!, 0)) } : {}), mi: sumMicros(items.map((x) => x.mi)), parts,
+  };
 }
 
 export function parseLabel(raw: unknown) {

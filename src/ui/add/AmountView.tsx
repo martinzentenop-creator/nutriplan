@@ -2,9 +2,11 @@ import { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { AVOID_LABELS } from '@/domain/foods.data';
 import { isLiquid } from '@/domain/liquids';
+import { scaleMicros } from '@/domain/micros';
 import { defaultPortion, foodConflicts } from '@/domain/nutrition';
 import type { Avoid, Food } from '@/domain/types';
 import { FoodPic } from '@/ui/FoodPic';
+import { NutrientList } from '@/ui/Nutrients';
 import { Btn, Field, IconBtn, LinkBtn, Muted, Seg, SheetHeader, useStyles } from '@/ui/kit';
 
 const show = (n: number) => String(Math.round(n * 10) / 10).replace('.', ',');
@@ -51,6 +53,7 @@ export function AmountView({ food, grams, avoid, action, onSave, onRemove, onBac
       {food.source === 'ref' ? <Muted style={{ marginTop: 14, textAlign: 'center' }}>Valores aproximados; revisa la etiqueta.</Muted> : null}
       <View style={{ marginTop: 14 }}><Btn title={action} onPress={() => onSave(g)} disabled={!ok} /></View>
       {onRemove ? <View style={{ alignItems: 'center', marginTop: 8 }}><LinkBtn title="Quitar" danger onPress={onRemove} /></View> : null}
+      {food.mi && ok ? <NutrientList fi={food.fi == null ? undefined : (food.fi * g) / 100} mi={scaleMicros(food.mi, g / 100)} /> : null}
     </ScrollView>
   );
 }

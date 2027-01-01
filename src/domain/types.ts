@@ -1,3 +1,5 @@
+import type { Micros } from './micros';
+
 export type Goal = 'lose' | 'maintain' | 'gain';
 export type Sex = 'f' | 'm';
 export type ActivityLevel = 'sed' | 'light' | 'mod' | 'high' | 'ath';
@@ -50,6 +52,8 @@ export interface Food {
   f: number;
   /** Fibra; ausente si no se conoce */
   fi?: number;
+  /** Azúcares, tipos de grasa, vitaminas y minerales; solo en platos estimados desde una foto */
+  mi?: Micros;
   u?: [string, string, number];
   /** Se sabe si es líquido (true) o no (false); si falta, se decide por el nombre (ver liquids.ts) */
   ml?: boolean;
@@ -73,6 +77,8 @@ export interface Entry {
   f: number;
   /** Fibra (g); ausente si no se conoce */
   fi?: number;
+  /** Azúcares, tipos de grasa, vitaminas y minerales; solo en platos estimados desde una foto */
+  mi?: Micros;
   ai?: 1;
   /** Igual que en Food */
   ml?: boolean;
