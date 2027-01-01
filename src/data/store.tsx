@@ -4,6 +4,7 @@ import { calcTargets, refreshTargets } from '@/domain/calc';
 import { today } from '@/domain/dates';
 import { restrictionsKey, generateWeek, slotOptions, weekDate } from '@/domain/menu';
 import { emptyDay } from '@/domain/nutrition';
+import { fixedSupps } from '@/domain/supplements';
 import { MEALS } from '@/domain/types';
 import type { AppState, DayLog, Entry, Exercise, Fast, Food, MealKey, MeasureEntry, Profile, SavedMeal, Supplement } from '@/domain/types';
 import { mainPart, mergeRemote } from '@/domain/sync';
@@ -36,7 +37,6 @@ interface Store {
   saveMeal: (m: SavedMeal) => void;
   removeMeal: (id: string) => void;
   saveSupp: (x: Supplement) => void;
-  removeSupp: (id: string) => void;
   /** Fija cuántas tomas de un suplemento llevas ese día. */
   takeSupp: (ds: string, id: string, n: number) => void;
   /** Cambia la meta diaria: gasto medido y/o ajuste manual. */
@@ -79,8 +79,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const log = { ...stateRef.current.log };
         for (const c of changes) log[c.day] = { ...applyWidgetChange(log[c.day] ?? emptyDay(), c), u: Date.now() };
         keep({ ...stateRef.current, log });
-        await syncWithCloud(stateRef.current);
       }
+      // El widget lee la lista desde la cuenta: se guarda ahí la fija. Va después de fusionar, para no pisar lo que ya había.
+      const { profile, supps } = stateRef.current, fixed = fixedSupps(supps), fix = !!profile && fixed !== supps;
+      if (fix) keep({ ...stateRef.current, supps: fixed, u: Date.now() });
+      if (changes.length || fix) await syncWithCloud(stateRef.current);
       setSync('ok');
     } catch { setSync('error'); }
   }, []);
@@ -161,8 +164,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setFast: (fast) => mutate((s) => ({ ...s, fast })),
     saveMeal: (m) => mutate((s) => ({ ...s, meals: s.meals.some((x) => x.id === m.id) ? s.meals.map((x) => (x.id === m.id ? m : x)) : [m, ...s.meals] })),
     removeMeal: (id) => mutate((s) => ({ ...s, meals: s.meals.filter((x) => x.id !== id) })),
-    saveSupp: (x) => mutate((s) => ({ ...s, supps: s.supps.some((o) => o.id === x.id) ? s.supps.map((o) => (o.id === x.id ? x : o)) : [...s.supps, x] })),
-    removeSupp: (id) => mutate((s) => ({ ...s, supps: s.supps.filter((o) => o.id !== id) })),
+    saveSupp: (x) => mutate((s) => ({ ...s, supps: fixedSupps(s.supps).map((o) => (o.id === x.id ? x : o)) })),
     takeSupp: (ds, id, n) => updateDay(ds, (d) => ({ ...d, sup: { ...d.sup, [id]: n } })),
     tuneTargets: ({ tdee, adj }) => mutate((s) => {
       if (!s.profile) return s;

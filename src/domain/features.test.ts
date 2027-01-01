@@ -1,4 +1,4 @@
-import { suppsOn } from './supplements';
+import { fixedSupps } from './supplements';
 import { describe, expect, it } from 'vitest';
 import { suggestAdjustment, weightSlope } from './adaptive';
 import { calcTargets, minHealthyWeight } from './calc';
@@ -113,10 +113,12 @@ describe('sincronización de los datos nuevos', () => {
 });
 
 describe('suplementos', () => {
-  const s = { id: 'a', n: 'Creatina', x: 1, d: '2026-12-20' };
-  it('aparecen desde que se agregan, o antes si ese día se marcaron', () => {
-    expect(suppsOn([s], {}, '2026-12-19')).toEqual([]);
-    expect(suppsOn([s], {}, '2026-12-20')).toEqual([s]);
-    expect(suppsOn([s], { a: 1 }, '2026-12-19')).toEqual([s]);
+  const names = (l: { n: string }[]) => l.map((x) => x.n);
+  it('siempre son los mismos tres', () => { expect(names(fixedSupps([]))).toEqual(['Creatina', 'Omega 3', 'Magnesio']); });
+  it('conserva la dosis y el id de los que ya estaban, y deja fuera los demás', () => {
+    const l = fixedSupps([{ id: 'z', n: 'Zinc', x: 1, d: '2026-12-20' }, { id: 'a', n: 'creatina', dose: '5 g', x: 2, d: '2026-12-20' }]);
+    expect(names(l)).toEqual(['Creatina', 'Omega 3', 'Magnesio']);
+    expect(l[0]).toEqual({ id: 'a', n: 'Creatina', dose: '5 g', x: 2, d: '' });
+    expect(fixedSupps(l)).toBe(l);
   });
 });

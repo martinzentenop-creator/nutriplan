@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 import { useStore } from '@/data/store';
-import { suppsOn } from '@/domain/supplements';
+import { fixedSupps } from '@/domain/supplements';
 import { Icon } from './icons';
 import { Body, Card, H2, Muted, useStyles } from './kit';
 
@@ -10,14 +10,10 @@ export function SupplementsCard({ date }: { date: string }) {
   const router = useRouter();
   const { state, day, takeSupp } = useStore();
   const { s, t } = useStyles();
-  const taken = day(date).sup ?? {}, list = suppsOn(state.supps, taken, date), done = list.filter((x) => (taken[x.id] ?? 0) >= x.x).length;
+  const taken = day(date).sup ?? {}, list = fixedSupps(state.supps), done = list.filter((x) => (taken[x.id] ?? 0) >= x.x).length;
   return (
     <Card style={{ paddingVertical: 10 }}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Agregar suplemento" onPress={() => router.push('/supplement')} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44 }}>
-        <View style={{ flex: 1 }}><H2>Suplementos</H2></View>
-        {list.length ? <Muted style={{ marginRight: 12 }}>{done} de {list.length}</Muted> : null}
-        <View style={[s.icon, { width: 44, height: 44, backgroundColor: t.greenLight }]}><Icon name="plus" color={t.greenDark} /></View>
-      </Pressable>
+      <View style={[s.between, { minHeight: 44 }]}><H2>Suplementos</H2><Muted>{done} de {list.length}</Muted></View>
       {list.map((x, i) => {
         const n = Math.min(x.x, taken[x.id] ?? 0), full = n >= x.x, times = x.x > 1 ? `${n} de ${x.x} tomas` : '';
         return (
