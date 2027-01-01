@@ -159,7 +159,7 @@ export function MacroBar({ label, value, target, color }: { label: string; value
   return (
     <View style={{ flex: 1 }}>
       <Text style={s.muted}>{label}</Text>
-      <Text style={[s.text, { fontWeight: '700', fontSize: 18, marginTop: 2 }]}>{Math.round(value)}<Text style={[s.muted, { fontSize: 13, fontWeight: 'normal' }]}> / {target} g</Text></Text>
+      <Text style={[s.text, { fontWeight: '700', fontSize: 16.5, marginTop: 2 }]}>{Math.round(value)}<Text style={[s.muted, { fontSize: 12, fontWeight: 'normal' }]}> / {target} g</Text></Text>
       <View style={[s.track, { marginTop: 6 }]}><View style={{ width: `${Math.min(100, (value / Math.max(1, target)) * 100)}%`, height: '100%', backgroundColor: color, borderRadius: 9 }} /></View>
     </View>
   );
@@ -180,8 +180,8 @@ export function CalorieBar({ value, target, extra = 0 }: { value: number; target
         <View style={{ width: `${Math.min(100, pct)}%`, height: '100%', backgroundColor: over ? t.warn : t.green, borderRadius: 9 }} />
       </View>
       <View style={[s.between, { marginTop: 8 }]}>
-        <Text style={s.muted}>{pct} %</Text>
-        <Text style={s.muted}>Meta <Text style={{ color: t.ink, fontWeight: '700' }}>{Math.round(target).toLocaleString('es')} kcal</Text>{extra > 0 ? ` · +${Math.round(extra)} por ejercicio` : ''}</Text>
+        <Text style={[s.muted, { flexShrink: 0 }]}>{`${pct}\u00a0%`}</Text>
+        <Text style={s.muted}>Meta <Text style={{ color: t.ink, fontWeight: '700' }}>{Math.round(target).toLocaleString('es')} kcal</Text>{extra > 0 ? ` · +${Math.round(extra)} ejercicio` : ''}</Text>
       </View>
     </View>
   );

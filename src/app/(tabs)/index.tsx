@@ -48,7 +48,7 @@ export default function Today() {
 
       <Card>
         <CalorieBar value={tot.k} target={T.kcal + credit} extra={credit} />
-        <View style={{ flexDirection: 'row', gap: 16, marginTop: 18 }}>
+        <View style={{ flexDirection: 'row', gap: 12, marginTop: 18 }}>
           <MacroBar label="Proteína" value={tot.p} target={T.prot} color={t.p} />
           <MacroBar label="Carbos" value={tot.c} target={T.carb} color={t.c} />
           <MacroBar label="Grasas" value={tot.f} target={T.fat} color={t.f} />
