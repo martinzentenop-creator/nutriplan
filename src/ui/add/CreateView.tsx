@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { aiErrorText, readLabel } from '@/data/ai';
-import { takePhoto } from '@/data/photo';
+import type { Photo } from '@/data/photo';
 import { cloudEnabled } from '@/data/supabase';
 import { liquidName } from '@/domain/liquids';
 import { uid } from '@/domain/nutrition';
 import type { Food } from '@/domain/types';
+import { PhotoButtons } from '@/ui/PhotoButtons';
 import { Btn, ErrorText, Field, Label, Seg, SheetHeader } from '@/ui/kit';
 
 const FIELDS = [['k', 'Calorías (kcal)'], ['p', 'Proteína (g)'], ['c', 'Carbohidratos (g)'], ['f', 'Grasas (g)'], ['fi', 'Fibra (g)']] as const;
@@ -20,12 +21,9 @@ export function CreateView({ name, onSave, onBack }: { name: string; onSave: (f:
   const [err, setErr] = useState<string | null>(null);
   const [reading, setReading] = useState(false);
   const show = (x: number) => String(x).replace('.', ',');
-  const scan = async () => {
-    setErr(null);
+  const scan = async (shot: Photo) => {
+    setReading(true);
     try {
-      const shot = await takePhoto();
-      if (!shot) return;
-      setReading(true);
       const r = await readLabel(shot.base64);
       if (r) { setV({ k: show(r.k), p: show(r.p), c: show(r.c), f: show(r.f), fi: show(r.fi) }); if (r.ml) setPicked(true); if (!n.trim() && r.n) setN(r.n); }
       else setErr('No se lee la tabla nutricional. Prueba más cerca, derecha y con buena luz.');
@@ -45,7 +43,7 @@ export function CreateView({ name, onSave, onBack }: { name: string; onSave: (f:
       <SheetHeader title="Crear alimento" onBack={onBack} />
       <Label>Nombre</Label>
       <Field accessibilityLabel="Nombre" value={n} onChangeText={setN} maxLength={50} />
-      {cloudEnabled ? <Btn title={reading ? 'Leyendo etiqueta…' : 'Leer etiqueta con una foto'} variant="ghost" onPress={scan} disabled={reading} /> : null}
+      {cloudEnabled ? <><Label>{reading ? 'Leyendo etiqueta…' : 'Foto de la etiqueta (opcional)'}</Label><View style={{ flexDirection: 'row', gap: 8 }}><PhotoButtons onPhoto={scan} onError={setErr} disabled={reading} /></View></> : null}
       <Label>Valores por cada</Label>
       <Seg value={ml ? 'ml' : 'g'} options={[['g', '100 g'], ['ml', '100 ml']]} onChange={(x) => setPicked(x === 'ml')} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 10 }}>

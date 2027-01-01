@@ -46,8 +46,8 @@ export function dayFiber(d: DayLog | undefined): number | null {
   return k > 0 && known / k >= 0.6 ? fi : null;
 }
 
-/** Una porción de una comida que rinde varias. */
-export const portionOf = (items: Entry[], portions: number): Entry[] => items.map((e) => ({
+/** Una porción de una comida que rinde varias (con menos de 1, la agranda). */
+export const portionOf = <T extends Pick<Entry, 'g' | 'k' | 'p' | 'c' | 'f' | 'fi'>>(items: T[], portions: number): T[] => items.map((e) => ({
   ...e, g: r1(e.g / portions), k: r1(e.k / portions), p: r1(e.p / portions), c: r1(e.c / portions), f: r1(e.f / portions), ...(e.fi == null ? {} : { fi: r1(e.fi / portions) }),
 }));
 

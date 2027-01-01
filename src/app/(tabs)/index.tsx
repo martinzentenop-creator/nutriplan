@@ -4,7 +4,8 @@ import { Pressable, View } from 'react-native';
 import { dayLabel, shift, today } from '@/domain/dates';
 import { MEALS, MEAL_LABEL, type MealKey } from '@/domain/types';
 import { FOODS } from '@/domain/foods.data';
-import { amountLabel, dayTotals } from '@/domain/nutrition';
+import { amountLabel, dayTotals, mealAt } from '@/domain/nutrition';
+import { handPhoto, type Photo } from '@/data/photo';
 import { useStore } from '@/data/store';
 import { stravaActions, useStrava } from '@/data/strava';
 import { exerciseBurned, exerciseName, exercisePct } from '@/domain/exercise';
@@ -13,7 +14,8 @@ import { cloudEnabled } from '@/data/supabase';
 import { FastCard } from '@/ui/FastCard';
 import { FoodPic } from '@/ui/FoodPic';
 import { Icon } from '@/ui/icons';
-import { Body, Card, H1, H2, IconBtn, Muted, MacroBar, Ring, Row, Screen, useStyles } from '@/ui/kit';
+import { PhotoButtons } from '@/ui/PhotoButtons';
+import { Body, Card, ErrorText, H1, H2, IconBtn, Muted, MacroBar, Ring, Row, Screen, useStyles } from '@/ui/kit';
 import { SupplementsCard } from '@/ui/SupplementsCard';
 import { WaterCard } from '@/ui/WaterCard';
 
@@ -29,6 +31,8 @@ export default function Today() {
   const exercise = Math.round(exerciseBurned(d) * exercisePct(P.activity, !!P.tdee)), credit = creditOn(strava, date) + exercise;
   const tot = dayTotals(d), isToday = date === today();
   const go = (meal: MealKey, id?: string) => router.push({ pathname: '/add-food', params: { meal, date, ...(id ? { edit: id } : {}) } });
+  const [photoErr, setPhotoErr] = useState<string | null>(null);
+  const onPhoto = (shot: Photo) => { handPhoto(shot); router.push({ pathname: '/add-food', params: { meal: mealAt(new Date().getHours()), date, photo: '1' } }); };
   const foodOf = (fid: string) => FOODS[fid] ?? state.custom.find((f) => f.id === fid);
 
   return (
@@ -52,6 +56,13 @@ export default function Today() {
           </View>
         </Row>
       </Card>
+
+      {cloudEnabled ? (
+        <>
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}><PhotoButtons onPhoto={onPhoto} onError={setPhotoErr} /></View>
+          <ErrorText>{photoErr}</ErrorText>
+        </>
+      ) : null}
 
       {strava.on && (acts.length || stravaBusy) ? (
         <Card>

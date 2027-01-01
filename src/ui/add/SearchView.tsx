@@ -4,9 +4,11 @@ import { MARKET_BRANDS, searchMarket } from '@/data/market';
 import { brandTag, browseOff, POPULAR_BRANDS, type OffPage } from '@/data/openfoodfacts';
 import { AVOID_LABELS } from '@/domain/foods.data';
 import { amountLabel, defaultPortion, foodConflicts, looksLikeMeal, searchFoods } from '@/domain/nutrition';
+import type { Photo } from '@/data/photo';
 import type { Avoid, Entry, Food, SavedMeal } from '@/domain/types';
 import { FoodPic } from '@/ui/FoodPic';
-import { Icon, type IconName } from '@/ui/icons';
+import { Icon } from '@/ui/icons';
+import { PhotoButtons, Shortcut } from '@/ui/PhotoButtons';
 import { Body, Chip, Field, IconBtn, LinkBtn, Muted, useStyles } from '@/ui/kit';
 
 const BRANDS = [...MARKET_BRANDS, ...POPULAR_BRANDS.filter((b) => !MARKET_BRANDS.some((m) => brandTag(m) === brandTag(b)))];
@@ -24,7 +26,7 @@ interface Props {
   isAdded: (key: string) => boolean;
   onToggleFood: (f: Food) => void; onToggleEntry: (e: Entry) => void; onRepeat: () => void;
   onOpenFood: (f: Food) => void; onOpenEntry: (e: Entry) => void;
-  onPhoto: () => void; onScan: () => void; onAskAi: (text: string) => void; onCreate: (name: string) => void;
+  onPhoto: (p: Photo) => void; onNotice: (msg: string | null) => void; onScan: () => void; onAskAi: (text: string) => void; onCreate: (name: string) => void;
   aiEnabled: boolean; notice: string | null;
 }
 
@@ -44,15 +46,6 @@ function FoodRow({ food, detail, warn, on, onOpen, onToggle }: { food: { id?: st
       </Pressable>
       <IconBtn name={on ? 'check' : 'plus'} label={on ? `Quitar ${title}` : `Agregar ${title}`} tone={on ? 'solid' : 'soft'} onPress={onToggle} />
     </View>
-  );
-}
-
-function Shortcut({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
-  const { t } = useStyles();
-  return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={{ flex: 1, flexDirection: 'row', gap: 8, minHeight: 52, borderRadius: 14, backgroundColor: t.greenLight, alignItems: 'center', justifyContent: 'center' }}>
-      <Icon name={icon} color={t.greenDark} /><Text style={{ color: t.greenDark, fontWeight: '700', fontSize: 16 }}>{label}</Text>
-    </Pressable>
   );
 }
 
@@ -157,7 +150,7 @@ export function SearchView(p: Props) {
       {typed ? null : (
         <>
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-            {p.aiEnabled ? <Shortcut icon="camera" label="Foto" onPress={p.onPhoto} /> : null}
+            {p.aiEnabled ? <PhotoButtons onPhoto={p.onPhoto} onError={p.onNotice} /> : null}
             <Shortcut icon="barcode" label="Código" onPress={p.onScan} />
           </View>
           <View style={{ marginTop: 12, marginHorizontal: -16 }}>

@@ -4,6 +4,7 @@ import { calcTargets, refreshTargets } from '@/domain/calc';
 import { today } from '@/domain/dates';
 import { restrictionsKey, generateWeek, slotOptions, weekDate } from '@/domain/menu';
 import { emptyDay } from '@/domain/nutrition';
+import { MEALS } from '@/domain/types';
 import type { AppState, DayLog, Entry, Exercise, Fast, Food, MealKey, MeasureEntry, Profile, SavedMeal, Supplement } from '@/domain/types';
 import { mainPart, mergeRemote } from '@/domain/sync';
 import { cloudEnabled, supabase, syncWithCloud, wipeCloud } from './supabase';
@@ -23,6 +24,8 @@ interface Store {
   addEntries: (ds: string, meal: MealKey, entries: Entry[]) => void;
   removeEntry: (ds: string, meal: MealKey, id: string) => void;
   replaceEntry: (ds: string, meal: MealKey, entry: Entry) => void;
+  /** Pone la foto a lo recién agregado, cuando termina de subir. */
+  setEntryImage: (ds: string, ids: string[], img: string) => void;
   addWater: (ds: string, delta: number) => void;
   /** Agrega el ejercicio o reemplaza el que tenga el mismo id. */
   saveExercise: (ds: string, x: Exercise) => void;
@@ -144,6 +147,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     addEntries: (ds, meal, entries) => updateDay(ds, (d) => ({ ...d, meals: { ...d.meals, [meal]: [...d.meals[meal], ...entries] } })),
     removeEntry: (ds, meal, id) => updateDay(ds, (d) => ({ ...d, meals: { ...d.meals, [meal]: d.meals[meal].filter((e) => e.id !== id) } })),
     replaceEntry: (ds, meal, entry) => updateDay(ds, (d) => ({ ...d, meals: { ...d.meals, [meal]: d.meals[meal].map((e) => (e.id === entry.id ? entry : e)) } })),
+    setEntryImage: (ds, ids, img) => updateDay(ds, (d) => ({ ...d, meals: Object.fromEntries(MEALS.map((m) => [m, d.meals[m].map((e) => (ids.includes(e.id) ? { ...e, img } : e))])) as DayLog['meals'] })),
     addWater: (ds, delta) => updateDay(ds, (d) => ({ ...d, water: Math.max(0, Math.min(30, d.water + delta)) })),
     saveExercise: (ds, x) => updateDay(ds, (d) => {
       const ex = d.ex ?? [];

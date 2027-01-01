@@ -38,7 +38,7 @@ supabase secrets set ANTHROPIC_API_KEY=...
 supabase functions deploy estimate-meal
 ```
 
-La misma función estima también a partir de una **foto** del plato (botón "Foto" al agregar comida; la foto se reduce a 1024 px antes de enviarla). También aparece al describir una comida en el buscador, p. ej. "2 huevos y pan con palta". Ambas opciones solo se ven si Supabase está configurado. Al agregar la comida se guarda una versión pequeña de la foto (400 px) en el espacio privado `fotos` de Supabase, en la carpeta de cada cuenta; se borra con "Borrar mis datos".
+La misma función estima también a partir de una **foto** del plato (botones "Cámara" y "Galería", en Hoy o al agregar comida; la foto se reduce a 1024 px antes de enviarla). También aparece al describir una comida en el buscador, p. ej. "2 huevos y pan con palta". Ambas opciones solo se ven si Supabase está configurado. Al agregar la comida se guarda una versión pequeña de la foto (400 px) en el espacio privado `fotos` de Supabase, en la carpeta de cada cuenta; se borra con "Borrar mis datos".
 
 Las ilustraciones de `assets/food` son de [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) (MIT) y las fotos de productos, de Open Food Facts (CC BY-SA).
 

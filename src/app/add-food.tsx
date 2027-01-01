@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { takePhoto } from '@/data/photo';
+import { handedPhoto, savePhoto, type Photo } from '@/data/photo';
 import { useStore } from '@/data/store';
 import { cloudEnabled } from '@/data/supabase';
 import { dayLabel, today } from '@/domain/dates';
@@ -24,8 +24,8 @@ const extras = (e?: Entry): Partial<Entry> => ({ ...(e?.ai ? { ai: 1 as const } 
 /** Agregar alimentos a una comida: buscar, foto, código o repetir. Se pueden agregar varios antes de salir. */
 export default function AddFood() {
   const router = useRouter();
-  const p = useLocalSearchParams<{ meal: MealKey; date: string; edit?: string; foodId?: string; create?: string }>();
-  const { state, sync, day, addEntries, removeEntry, replaceEntry, addCustomFood, saveMeal, removeMeal } = useStore();
+  const p = useLocalSearchParams<{ meal: MealKey; date: string; edit?: string; foodId?: string; create?: string; photo?: string }>();
+  const { state, sync, day, addEntries, removeEntry, replaceEntry, setEntryImage, addCustomFood, saveMeal, removeMeal } = useStore();
   const { s } = useStyles();
   const meal: MealKey = p.meal && p.meal in MEAL_LABEL ? p.meal : 'desayuno', date = p.date ?? today();
   const items = day(date).meals[meal];
@@ -34,6 +34,8 @@ export default function AddFood() {
 
   const [view, setView] = useState<View_>(() => {
     const scanned = p.foodId ? lookup(p.foodId) : undefined;
+    const shot = p.photo ? handedPhoto() : null;
+    if (shot) return { v: 'ai', src: { photo: shot } };
     return scanned ? { v: 'amount', food: scanned } : p.create ? { v: 'create', name: '' } : { v: 'list' };
   });
   const [text, setText] = useState('');
@@ -62,14 +64,11 @@ export default function AddFood() {
   const toggleEntry = (e: Entry) => (isAdded(e.id) ? undo(e.id) : add(e.id, copy(e)));
   const withPhoto = (e: Entry): Food => ({ ...(lookup(e.fid) ?? foodOfEntry(e)), ...(e.img ? { img: e.img } : {}) });
 
-  const photo = async () => {
-    setNotice(null);
-    try {
-      const shot = await takePhoto();
-      if (shot) setView({ v: 'ai', src: { photo: shot } });
-    } catch (e) {
-      setNotice(e instanceof Error && e.message === 'permission-denied' ? 'Falta permiso para usar la cámara. Actívalo en los ajustes del teléfono.' : 'No pudimos abrir la cámara. Intenta de nuevo.');
-    }
+  /** Se agrega al instante; la foto se guarda después, sin hacer esperar. */
+  const addAi = (m: MealKey, es: Entry[], shot?: Photo) => {
+    addEntries(date, m, es);
+    if (shot) savePhoto(shot).then((img) => { if (img) setEntryImage(date, es.map((e) => e.id), img); });
+    close();
   };
 
   let body;
@@ -104,7 +103,7 @@ export default function AddFood() {
       />
     );
   } else if (view.v === 'ai') {
-    body = <AiView src={view.src} signedOut={sync === 'signed-out'} onBack={list} onAdd={(e) => { addEntries(date, meal, e); close(); }} onLogin={() => router.dismissTo('/profile')} />;
+    body = <AiView src={view.src} meal={p.photo ? meal : undefined} signedOut={sync === 'signed-out'} onBack={p.photo ? close : list} onAdd={(es, m) => addAi(m ?? meal, es, view.src.photo)} onLogin={() => router.dismissTo('/profile')} />;
   } else {
     body = (
       <>
@@ -119,7 +118,7 @@ export default function AddFood() {
           onRepeat={() => { addEntries(date, meal, last!.items.map(copy)); close(); }}
           onOpenFood={(f) => setView({ v: 'amount', food: f })}
           onOpenEntry={(e) => setView({ v: 'amount', food: withPhoto(e), from: e })}
-          onPhoto={photo} onScan={() => router.replace({ pathname: '/scan', params: { meal, date } })}
+          onPhoto={(shot) => setView({ v: 'ai', src: { photo: shot } })} onNotice={setNotice} onScan={() => router.replace({ pathname: '/scan', params: { meal, date } })}
           onAskAi={(q) => setView({ v: 'ai', src: { text: q } })} onCreate={(name) => setView({ v: 'create', name })}
         />
         {news.length ? <Btn title={`Listo · ${Math.round(news.reduce((a, e) => a + e.k, 0)).toLocaleString('es')} kcal`} onPress={close} /> : null}

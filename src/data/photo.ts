@@ -5,17 +5,25 @@ import { supabase } from './supabase';
 
 export interface Photo { uri: string; base64: string }
 
-/** Abre la cámara de inmediato y devuelve la foto reducida (máx. 1024 px, JPEG) lista para enviar. `null` si cancelas. */
-export async function takePhoto(): Promise<Photo | null> {
+export type PhotoSource = 'camera' | 'library';
+
+/** Abre la cámara o la galería de inmediato y devuelve la foto reducida (máx. 1024 px, JPEG) lista para enviar. `null` si cancelas. */
+export async function pickPhoto(from: PhotoSource): Promise<Photo | null> {
   // En web el navegador pide el permiso por su cuenta; esperar aquí haría que Safari bloquee la cámara.
-  if (Platform.OS !== 'web' && !(await ImagePicker.requestCameraPermissionsAsync()).granted) throw new Error('permission-denied');
-  const res = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 1, allowsEditing: false, cameraType: ImagePicker.CameraType.back });
+  if (from === 'camera' && Platform.OS !== 'web' && !(await ImagePicker.requestCameraPermissionsAsync()).granted) throw new Error('permission-denied');
+  const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 1, allowsEditing: false };
+  const res = from === 'camera' ? await ImagePicker.launchCameraAsync({ ...opts, cameraType: ImagePicker.CameraType.back }) : await ImagePicker.launchImageLibraryAsync(opts);
   if (res.canceled || !res.assets?.[0]) return null;
   const ctx = ImageManipulator.manipulate(res.assets[0].uri, { maxWidth: 1024, maxHeight: 1024 });
   const img = await (await ctx.renderAsync()).saveAsync({ format: SaveFormat.JPEG, compress: 0.7, base64: true });
   if (!img.base64) throw new Error('no-base64');
   return { uri: img.uri, base64: img.base64 };
 }
+
+/** Foto elegida en Hoy, que la pantalla de agregar analiza al abrirse. */
+let handed: Photo | null = null;
+export const handPhoto = (p: Photo) => { handed = p; };
+export const handedPhoto = () => handed;
 
 const BUCKET = 'fotos';
 const TEN_YEARS = 10 * 365 * 86_400;
