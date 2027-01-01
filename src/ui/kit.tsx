@@ -1,6 +1,7 @@
 import { useMemo, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { goalColor, goalInk, goalProgress } from '@/domain/goalColor';
 import { Icon, type IconName } from './icons';
 import { DISPLAY_FONT, useTheme, type Theme } from './theme';
 
@@ -165,19 +166,19 @@ export function MacroBar({ label, value, target, color }: { label: string; value
   );
 }
 
-/** Calorías del día: las consumidas a la izquierda, las que quedan a la derecha y la barra hacia la meta. `extra` = kcal sumadas por ejercicio. */
+/** Calorías del día: las consumidas a la izquierda, las que quedan a la derecha y la barra hacia la meta, que pasan a verde al acercarse. `extra` = kcal sumadas por ejercicio. */
 export function CalorieBar({ value, target, extra = 0 }: { value: number; target: number; extra?: number }) {
   const { t, s } = useStyles();
-  const eaten = Math.round(value), left = Math.round(target) - eaten, pct = Math.round((value / Math.max(1, target)) * 100), over = value > target * 1.05;
+  const eaten = Math.round(value), left = Math.round(target) - eaten, pct = Math.round((value / Math.max(1, target)) * 100), near = goalProgress(value, target), color = goalColor(near);
   const big = { fontSize: 46, lineHeight: 52 };
   return (
     <View>
       <View style={[s.between, { alignItems: 'flex-end' }]}>
-        <View><Text style={s.muted}>Consumidas</Text><Text style={[s.h1, big, { color: t.green }]}>{eaten.toLocaleString('es')}</Text></View>
-        <View style={{ alignItems: 'flex-end' }}><Text style={s.muted}>{left >= 0 ? 'Quedan' : 'De más'}</Text><Text style={[s.h1, big, over && { color: t.warn }]}>{Math.abs(left).toLocaleString('es')}</Text></View>
+        <View><Text style={s.muted}>Consumidas</Text><Text style={[s.h1, big, { color }]}>{eaten.toLocaleString('es')}</Text></View>
+        <View style={{ alignItems: 'flex-end' }}><Text style={s.muted}>{left >= 0 ? 'Quedan' : 'De más'}</Text><Text style={[s.h1, big, { color: goalInk(near) }]}>{Math.abs(left).toLocaleString('es')}</Text></View>
       </View>
       <View accessibilityRole="progressbar" accessibilityLabel="Calorías del día" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, pct)} style={[s.track, { height: 16, marginTop: 10 }]}>
-        <View style={{ width: `${Math.min(100, pct)}%`, height: '100%', backgroundColor: over ? t.warn : t.green, borderRadius: 9 }} />
+        <View style={{ width: `${Math.min(100, pct)}%`, height: '100%', backgroundColor: color, borderRadius: 9 }} />
       </View>
       <View style={[s.between, { marginTop: 8 }]}>
         <Text style={[s.muted, { flexShrink: 0 }]}>{`${pct}\u00a0%`}</Text>
