@@ -29,7 +29,7 @@ export default function ExerciseScreen() {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
           {EXERCISES.map(([k, label]) => <Chip key={k} label={label} on={t === k} onPress={() => setT(k)} />)}
         </View>
-        <View style={{ alignItems: 'center', marginTop: 24 }}><Text style={[s.h1, { fontSize: 64, lineHeight: 70 }]}>{kcal}</Text><Muted>kcal</Muted></View>
+        <View style={{ alignItems: 'center', marginTop: 24 }}><Text style={[s.h1, { fontSize: 44, lineHeight: 56 }]}>{kcal}</Text><Muted>kcal</Muted></View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 20 }}>
           <IconBtn name="minus" label="Menos minutos" tone="soft" onPress={() => step(-5)} />
           <View style={{ flex: 1 }}><Field accessibilityLabel="Minutos" value={min} onChangeText={setMin} keyboardType="number-pad" selectTextOnFocus style={{ textAlign: 'center', fontSize: 22, fontWeight: '700' }} /></View>

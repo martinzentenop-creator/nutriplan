@@ -14,14 +14,14 @@ const makeStyles = (t: Theme) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: t.bg },
   scroll: { padding: 16, paddingBottom: 40, maxWidth: 560, width: '100%', alignSelf: 'center' },
   card: { backgroundColor: t.card, borderRadius: 18, padding: 16, marginTop: 12 },
-  h1: { fontFamily: DISPLAY_FONT, fontSize: 33, fontWeight: 'normal', color: t.ink, lineHeight: 38 },
-  h2: { fontFamily: DISPLAY_FONT, fontSize: 23, fontWeight: 'normal', color: t.ink },
+  h1: { fontFamily: DISPLAY_FONT, fontSize: 23, fontWeight: 'normal', color: t.ink, lineHeight: 32 },
+  h2: { fontFamily: DISPLAY_FONT, fontSize: 16, fontWeight: 'normal', color: t.ink, lineHeight: 22, flexShrink: 1 },
   text: { fontSize: 16, color: t.ink },
   muted: { fontSize: 14, color: t.muted },
   btn: { backgroundColor: t.green, borderRadius: 14, paddingVertical: 14, alignItems: 'center', marginTop: 14 },
   btnGhost: { backgroundColor: t.greenLight },
   btnDanger: { backgroundColor: 'transparent', borderWidth: 1, borderColor: t.bad },
-  btnText: { fontFamily: DISPLAY_FONT, color: t.onGreen, fontWeight: 'normal', fontSize: 20 },
+  btnText: { fontFamily: DISPLAY_FONT, color: t.onGreen, fontWeight: 'normal', fontSize: 15, lineHeight: 22 },
   row: { flexDirection: 'row', alignItems: 'center' },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   input: { backgroundColor: t.card, borderRadius: 12, borderWidth: 1.5, borderColor: t.line, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16, color: t.ink },
@@ -101,7 +101,7 @@ export function SheetHeader({ title, onBack, onClose }: { title: string; onBack?
   return (
     <View style={[s.row, { gap: 4, minHeight: 44 }]}>
       {onBack ? <View style={{ marginLeft: -12 }}><IconBtn name="back" label="Volver" onPress={onBack} /></View> : null}
-      <Text accessibilityRole="header" numberOfLines={2} style={[s.h2, { flex: 1, fontSize: 26 }]}>{title}</Text>
+      <Text accessibilityRole="header" numberOfLines={2} style={[s.h2, { flex: 1, fontSize: 18, lineHeight: 24 }]}>{title}</Text>
       {onClose ? <View style={{ marginRight: -12 }}><IconBtn name="close" label="Cerrar" onPress={onClose} /></View> : null}
     </View>
   );
@@ -170,7 +170,7 @@ export function MacroBar({ label, value, target, color }: { label: string; value
 export function CalorieBar({ value, target, extra = 0 }: { value: number; target: number; extra?: number }) {
   const { t, s } = useStyles();
   const eaten = Math.round(value), left = Math.round(target) - eaten, pct = Math.round((value / Math.max(1, target)) * 100), near = goalProgress(value, target), color = goalColor(near);
-  const big = { fontSize: 46, lineHeight: 52 };
+  const big = { fontSize: 32, lineHeight: 44 };
   return (
     <View>
       <View style={[s.between, { alignItems: 'flex-end' }]}>

@@ -1,4 +1,5 @@
-import { InstrumentSerif_400Regular, useFonts } from '@expo-google-fonts/instrument-serif';
+import { Unbounded_600SemiBold } from '@expo-google-fonts/unbounded/600SemiBold';
+import { useFonts } from '@expo-google-fonts/unbounded/useFonts';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { StoreProvider } from '@/data/store';
@@ -6,7 +7,7 @@ import { useTheme } from '@/ui/theme';
 
 export default function RootLayout() {
   const t = useTheme();
-  const [fontsLoaded] = useFonts({ InstrumentSerif_400Regular });
+  const [fontsLoaded] = useFonts({ Unbounded_600SemiBold });
   if (!fontsLoaded) return null;
   return (
     <StoreProvider>

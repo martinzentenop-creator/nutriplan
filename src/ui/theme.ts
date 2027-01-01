@@ -8,7 +8,7 @@ const palette = {
   /** Contorno de lo que está vacío o sin marcar */
   glass: '#565656',
 };
-/** Tipografía de títulos y cifras (Instrument Serif, licencia OFL). El texto corrido usa la fuente del sistema. */
-export const DISPLAY_FONT = 'InstrumentSerif_400Regular';
+/** Tipografía de títulos y cifras (Unbounded, licencia OFL): es ancha, por eso va en tamaños chicos. El texto corrido usa la fuente del sistema. */
+export const DISPLAY_FONT = 'Unbounded_600SemiBold';
 export type Theme = typeof palette;
 export const useTheme = (): Theme => palette;

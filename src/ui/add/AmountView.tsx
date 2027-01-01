@@ -38,7 +38,7 @@ export function AmountView({ food, grams, avoid, action, onSave, onRemove, onBac
       {hit.length ? <Text style={{ color: t.bad, marginTop: 6 }}>Contiene {hit.map((x) => AVOID_LABELS[x].toLowerCase()).join(', ')}</Text> : null}
       <View style={{ alignItems: 'center', marginTop: 16 }}>
         <FoodPic food={food} size={112} />
-        <Text style={[s.h1, { marginTop: 14, fontSize: 64, lineHeight: 70 }]}>{of(food.k)}</Text>
+        <Text style={[s.h1, { marginTop: 14, fontSize: 44, lineHeight: 56 }]}>{of(food.k)}</Text>
         <Muted>kcal</Muted>
         <Muted style={{ marginTop: 10 }}>Proteína {of(food.p)} g · Carbos {of(food.c)} g · Grasas {of(food.f)} g</Muted>
       </View>
