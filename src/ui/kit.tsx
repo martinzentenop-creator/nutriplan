@@ -1,7 +1,6 @@
 import { useMemo, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Circle } from 'react-native-svg';
 import { Icon, type IconName } from './icons';
 import { DISPLAY_FONT, useTheme, type Theme } from './theme';
 
@@ -154,32 +153,36 @@ export function KV({ k, v }: { k: string; v: string }) {
   return <View style={s.kv}><Text style={s.text}>{k}</Text><Text style={[s.text, { fontWeight: '700', flexShrink: 1, textAlign: 'right', marginLeft: 12 }]}>{v}</Text></View>;
 }
 
+/** Un macro en columna: cuánto llevas, tu meta y su barra. */
 export function MacroBar({ label, value, target, color }: { label: string; value: number; target: number; color: string }) {
   const { s } = useStyles();
   return (
-    <View>
-      <View style={s.between}>
-        <Text style={s.muted}>{label}</Text>
-        <Text style={[s.text, { fontWeight: '700', fontSize: 14 }]}>{Math.round(value)}<Text style={s.muted}> / {target} g</Text></Text>
-      </View>
-      <View style={s.track}><View style={{ width: `${Math.min(100, (value / Math.max(1, target)) * 100)}%`, height: '100%', backgroundColor: color, borderRadius: 9 }} /></View>
+    <View style={{ flex: 1 }}>
+      <Text style={s.muted}>{label}</Text>
+      <Text style={[s.text, { fontWeight: '700', fontSize: 18, marginTop: 2 }]}>{Math.round(value)}<Text style={[s.muted, { fontSize: 13, fontWeight: 'normal' }]}> / {target} g</Text></Text>
+      <View style={[s.track, { marginTop: 6 }]}><View style={{ width: `${Math.min(100, (value / Math.max(1, target)) * 100)}%`, height: '100%', backgroundColor: color, borderRadius: 9 }} /></View>
     </View>
   );
 }
 
-export function Ring({ value, target, size = 140 }: { value: number; target: number; size?: number }) {
+/** Calorías del día: las consumidas a la izquierda, las que quedan a la derecha y la barra hacia la meta. `extra` = kcal sumadas por ejercicio. */
+export function CalorieBar({ value, target, extra = 0 }: { value: number; target: number; extra?: number }) {
   const { t, s } = useStyles();
-  const r = (size - 14) / 2, C = 2 * Math.PI * r, pct = Math.min(1, value / Math.max(1, target)), over = value > target * 1.05;
-  const left = Math.round(target - value);
+  const eaten = Math.round(value), left = Math.round(target) - eaten, pct = Math.round((value / Math.max(1, target)) * 100), over = value > target * 1.05;
+  const big = { fontSize: 46, lineHeight: 52 };
   return (
-    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
-      <Svg width={size} height={size} style={{ position: 'absolute', transform: [{ rotate: '-90deg' }] }}>
-        <Circle cx={size / 2} cy={size / 2} r={r} stroke={t.line} strokeWidth={12} fill="none" />
-        <Circle cx={size / 2} cy={size / 2} r={r} stroke={over ? t.warn : t.green} strokeWidth={12} fill="none" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - pct)} />
-      </Svg>
-      <Text style={[s.h1, { fontSize: 32 }]}>{Math.abs(left)}</Text>
-      <Text style={[s.muted, { fontSize: 13 }]}>{left >= 0 ? 'kcal restantes' : 'kcal de más'}</Text>
-      <Text style={[s.muted, { fontSize: 12 }]}>de {target.toLocaleString('es')}</Text>
+    <View>
+      <View style={[s.between, { alignItems: 'flex-end' }]}>
+        <View><Text style={s.muted}>Consumidas</Text><Text style={[s.h1, big, { color: t.green }]}>{eaten.toLocaleString('es')}</Text></View>
+        <View style={{ alignItems: 'flex-end' }}><Text style={s.muted}>{left >= 0 ? 'Quedan' : 'De más'}</Text><Text style={[s.h1, big, over && { color: t.warn }]}>{Math.abs(left).toLocaleString('es')}</Text></View>
+      </View>
+      <View accessibilityRole="progressbar" accessibilityLabel="Calorías del día" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, pct)} style={[s.track, { height: 16, marginTop: 10 }]}>
+        <View style={{ width: `${Math.min(100, pct)}%`, height: '100%', backgroundColor: over ? t.warn : t.green, borderRadius: 9 }} />
+      </View>
+      <View style={[s.between, { marginTop: 8 }]}>
+        <Text style={s.muted}>{pct} %</Text>
+        <Text style={s.muted}>Meta <Text style={{ color: t.ink, fontWeight: '700' }}>{Math.round(target).toLocaleString('es')} kcal</Text>{extra > 0 ? ` · +${Math.round(extra)} por ejercicio` : ''}</Text>
+      </View>
     </View>
   );
 }

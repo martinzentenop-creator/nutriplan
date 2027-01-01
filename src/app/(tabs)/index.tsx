@@ -15,7 +15,7 @@ import { FastCard } from '@/ui/FastCard';
 import { FoodPic } from '@/ui/FoodPic';
 import { Icon } from '@/ui/icons';
 import { PhotoButtons } from '@/ui/PhotoButtons';
-import { Body, Card, ErrorText, H1, H2, IconBtn, Muted, MacroBar, Ring, Row, Screen, useStyles } from '@/ui/kit';
+import { Body, CalorieBar, Card, ErrorText, H1, H2, IconBtn, Muted, MacroBar, Row, Screen, useStyles } from '@/ui/kit';
 import { SupplementsCard } from '@/ui/SupplementsCard';
 import { WaterCard } from '@/ui/WaterCard';
 
@@ -47,14 +47,12 @@ export default function Today() {
       </Row>
 
       <Card>
-        <Row>
-          <Ring value={tot.k} target={T.kcal + credit} />
-          <View style={{ flex: 1, marginLeft: 16, gap: 10 }}>
-            <MacroBar label="Proteína" value={tot.p} target={T.prot} color={t.p} />
-            <MacroBar label="Carbos" value={tot.c} target={T.carb} color={t.c} />
-            <MacroBar label="Grasas" value={tot.f} target={T.fat} color={t.f} />
-          </View>
-        </Row>
+        <CalorieBar value={tot.k} target={T.kcal + credit} extra={credit} />
+        <View style={{ flexDirection: 'row', gap: 16, marginTop: 18 }}>
+          <MacroBar label="Proteína" value={tot.p} target={T.prot} color={t.p} />
+          <MacroBar label="Carbos" value={tot.c} target={T.carb} color={t.c} />
+          <MacroBar label="Grasas" value={tot.f} target={T.fat} color={t.f} />
+        </View>
       </Card>
 
       {cloudEnabled ? (
