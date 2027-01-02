@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { sanitize } from './ai';
+import { asAiError, NO_CREDIT, sanitize, SERVER_PAUSED } from './ai';
 import { MARKET, MARKET_BRANDS, searchMarket } from './market';
 import { brandTag, browseOff, buildSearchUrl, parseProduct } from './openfoodfacts';
 import { mergeRemote } from '@/domain/sync';
@@ -152,5 +152,13 @@ describe('sincronización', () => {
     const remote = { ...base(), u: 9, profile: { name: 'A' } as never, targets: null, week: null };
     expect(mergeRemote(base(), remote, {}).profile?.name).toBe('A');
     expect(mergeRemote({ ...base(), u: 99, profile: { name: 'L' } as never }, remote, {}).profile?.name).toBe('L');
+  });
+});
+
+describe('errores de la IA', () => {
+  it('no confunde el servidor en pausa con la clave de Claude sin saldo', async () => {
+    const e = (body: object) => asAiError({ context: new Response(JSON.stringify(body), { status: 402 }) });
+    expect((await e({ message: 'Service for this project is restricted due to the following violations: exceed_egress_quota.' })).message).toBe(SERVER_PAUSED);
+    expect((await e({ error: 'ai-no-credit' })).message).toBe(NO_CREDIT);
   });
 });

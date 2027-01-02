@@ -11,8 +11,12 @@ export const NOT_CONFIGURED = 'ai-not-configured';
 /** 429: se alcanzó el límite diario de usos. 402: la clave de Claude se quedó sin saldo. */
 export const DAILY_LIMIT = 'ai-limit';
 export const NO_CREDIT = 'ai-no-credit';
-const asAiError = (e: unknown): Error => {
-  const status = (e as { context?: { status?: number } })?.context?.status;
+/** Supabase también responde 402, a todo, cuando la cuenta pasa el límite de su plan. */
+export const SERVER_PAUSED = 'server-paused';
+export const SERVER_PAUSED_TEXT = 'El servidor está en pausa por límite de uso. Lo que anotes queda guardado en este teléfono.';
+export const asAiError = async (e: unknown): Promise<Error> => {
+  const res = (e as { context?: Response })?.context, status = res?.status;
+  if (status === 402 && /restricted/.test(await res!.text().catch(() => ''))) return new Error(SERVER_PAUSED);
   const code = status === 401 ? NEEDS_LOGIN : status === 503 ? NOT_CONFIGURED : status === 429 ? DAILY_LIMIT : status === 402 ? NO_CREDIT : null;
   return code ? new Error(code) : (e as Error);
 };
@@ -23,6 +27,7 @@ export const aiErrorText = (e: unknown, fallback: string): string => {
   if (m === NOT_CONFIGURED) return 'La IA no está disponible por ahora. Busca el alimento por su nombre.';
   if (m === DAILY_LIMIT) return 'Llegaste al límite de la IA por hoy. Mañana se renueva; mientras tanto, busca el alimento por su nombre.';
   if (m === NO_CREDIT) return 'La cuenta de Claude se quedó sin saldo. Cárgale crédito en la consola de Claude.';
+  if (m === SERVER_PAUSED) return SERVER_PAUSED_TEXT;
   return fallback;
 };
 
@@ -35,7 +40,7 @@ export interface Plate extends AiItem { mi: Micros; parts: string[] }
 export async function estimateMeal(text: string): Promise<AiItem[]> {
   if (!supabase) throw new Error('La IA requiere conectar Supabase.');
   const { data, error } = await supabase.functions.invoke('estimate-meal', { body: { text } });
-  if (error) throw asAiError(error);
+  if (error) throw await asAiError(error);
   return sanitize((data as { items?: unknown })?.items);
 }
 
@@ -43,7 +48,7 @@ export async function estimateMeal(text: string): Promise<AiItem[]> {
 export async function estimatePhoto(base64: string, note?: string): Promise<Plate | null> {
   if (!supabase) throw new Error('La IA requiere conectar Supabase.');
   const { data, error } = await supabase.functions.invoke('estimate-meal', { body: { mode: 'plate', image: base64, mime: 'image/jpeg', text: note?.trim() || undefined } });
-  if (error) throw asAiError(error);
+  if (error) throw await asAiError(error);
   return parsePlate(data);
 }
 
@@ -51,7 +56,7 @@ export async function estimatePhoto(base64: string, note?: string): Promise<Plat
 export async function readLabel(base64: string): Promise<{ n: string; ml: boolean; k: number; p: number; c: number; f: number; fi: number } | null> {
   if (!supabase) throw new Error('La IA requiere conectar Supabase.');
   const { data, error } = await supabase.functions.invoke('estimate-meal', { body: { mode: 'label', image: base64, mime: 'image/jpeg' } });
-  if (error) throw asAiError(error);
+  if (error) throw await asAiError(error);
   return parseLabel(data);
 }
 
@@ -89,7 +94,7 @@ export async function askCoach(turns: ChatTurn[], context: string): Promise<{ re
   if (!supabase) throw new Error('La IA requiere conectar Supabase.');
   const messages = turns.slice(-7).map(({ role, text, items, added }) => ({ role, text: items?.length ? `${text}\n(Propuse: ${items.map((i) => `${i.n} ${measure(Math.round(i.g), isLiquid(i))}`).join(', ')}.${added ? ' La persona ya la agregó a su día: los «quedan» de los datos de hoy YA la descuentan, así que responde con esos números tal cual.' : ' No la ha agregado.'})`.slice(0, 2500) : text }));
   const { data, error } = await supabase.functions.invoke('estimate-meal', { body: { mode: 'coach', messages, context } });
-  if (error) throw asAiError(error);
+  if (error) throw await asAiError(error);
   const reply = String((data as { reply?: unknown })?.reply ?? '').trim();
   if (!reply) throw new Error('respuesta vacía');
   return { reply, items: sanitize((data as { items?: unknown })?.items) };

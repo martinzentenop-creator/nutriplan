@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
+import { SERVER_PAUSED_TEXT } from '@/data/ai';
 import { useStore } from '@/data/store';
 import { supabase } from '@/data/supabase';
 import { Body, Btn, ErrorText, Field, Label, LinkBtn } from '@/ui/kit';
@@ -14,7 +15,7 @@ const AUTH_ERRORS: Record<string, string> = {
   over_email_send_rate_limit: 'Se enviaron demasiados correos. Espera una hora e inténtalo de nuevo.',
   over_request_rate_limit: 'Demasiados intentos. Espera unos minutos.',
 };
-const authMessage = (e: { code?: string; name?: string }) =>
+const authMessage = (e: { code?: string; name?: string; message?: string }) => /restricted/.test(e.message ?? '') ? SERVER_PAUSED_TEXT :
   (e.code && AUTH_ERRORS[e.code]) || (e.name === 'AuthRetryableFetchError' ? 'Sin conexión. Revisa tu internet e inténtalo de nuevo.' : 'No pudimos completar la operación. Inténtalo de nuevo.');
 
 /** Correo y contraseña. Se usa en Perfil y al empezar, para quien ya tiene cuenta. */

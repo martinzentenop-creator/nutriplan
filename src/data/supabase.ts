@@ -6,10 +6,17 @@ import type { AppState, DayLog } from '@/domain/types';
 const URL = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
 
+/** Con el proyecto en pausa por límite de uso, Supabase responde 402 al renovar la sesión y la librería la cerraría. Como 503 la conserva y reintenta. */
+const keepSession: typeof fetch = async (input, init) => {
+  const res = await fetch(input, init);
+  const url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input);
+  return res.status === 402 && url.includes('/auth/v1/') ? new Response(await res.text(), { status: 503, headers: res.headers }) : res;
+};
+
 /** `null` si el proyecto no tiene Supabase configurado: la app funciona solo en local. */
 export const supabase: SupabaseClient | null =
   URL && KEY
-    ? createClient(URL, KEY, { auth: { storage: AsyncStorage, autoRefreshToken: true, persistSession: true, detectSessionInUrl: false } })
+    ? createClient(URL, KEY, { auth: { storage: AsyncStorage, autoRefreshToken: true, persistSession: true, detectSessionInUrl: false }, global: { fetch: keepSession } })
     : null;
 
 export const cloudEnabled = !!supabase;
